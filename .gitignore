@@ -1,0 +1,33 @@
+# Java / Maven
+server/target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# Node / 小程序
+node_modules/
+miniprogram_npm/
+miniprogram/node_modules/
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# 环境与密钥
+.env
+.env.*
+!.env.example
+application-local.yml
+application-prod.yml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 本地数据
+*.sqlite
+*.db
