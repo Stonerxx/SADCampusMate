@@ -1,6 +1,6 @@
 # 00 架构与部署设计（P0）
 
-> 状态：Draft v0.1 · 2026-12-13 · 关联 SRS v1.2
+> 状态：Draft v0.1 · 2026-12-13 · 关联 SRS v1.3（需求基线 v1.2 + 插图）
 > 技术选型：**微信云托管（CloudRun）**，不是微信云开发（CloudBase）。
 > 本文只解决"怎么落地"，不重复 SRS 的需求描述。
 
@@ -187,7 +187,7 @@ sequenceDiagram
 
 ### 4.2 与 SRS 的差异
 
-SRS §7.2 SEC-1 写的是"code2session 换取 openid + 短时令牌 + 刷新令牌"。云托管下第一段由网关注入替代，令牌/刷新令牌保留。建议 SRS v1.3 改为："云托管网关注入 openid；服务端签发 2h JWT 与 7d 刷新令牌；openid 不下发前端。"
+SRS §7.2 SEC-1 写的是"code2session 换取 openid + 短时令牌 + 刷新令牌"。云托管下第一段由网关注入替代，令牌/刷新令牌保留。建议 SRS v1.4 改为："云托管网关注入 openid；服务端签发 2h JWT 与 7d 刷新令牌；openid 不下发前端。"
 
 ---
 
@@ -242,7 +242,7 @@ SRS §7.2 SEC-1 写的是"code2session 换取 openid + 短时令牌 + 刷新令�
 
 ---
 
-## 8. 对 SRS 的修改清单（v1.3）
+## 8. 对 SRS 的修改清单（v1.4）
 
 | SRS 位置 | 现状 | 改为 |
 |---|---|---|
@@ -251,7 +251,7 @@ SRS §7.2 SEC-1 写的是"code2session 换取 openid + 短时令牌 + 刷新令�
 | §5.2 上下文图 | 小程序 → HTTPS+JSON → 服务端 | 小程序 → **callContainer（微信专有链路）** → 云托管服务端 |
 | §7.3 M-5 | Docker Compose 一键起后端 | 本地 Docker Compose + **云托管部署**；保留 MySQL/Nginx 说明中与现状相符的部分 |
 | §7.2 SEC-1 | code2session + 令牌 | 云托管网关注入 openid + JWT/刷新令牌 |
-| §2.8 | v1.2 | 增加 v1.3 修订记录 |
+| §2.8 | v1.3 | 增加 v1.4 修订记录 |
 
 ---
 

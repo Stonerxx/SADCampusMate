@@ -1,6 +1,6 @@
 # 01 数据模型（P0）
 
-> 状态：Draft v0.1 · 2026-12-13 · 关联 SRS v1.2
+> 状态：Draft v0.1 · 2026-12-13 · 关联 SRS v1.3（需求基线 v1.2 + 插图）
 > 数据库：MySQL 8.0 / InnoDB / utf8mb4 / `DATETIME(3)`；迁移用 Flyway。
 > 约定：表名、字段名 `snake_case`；主键 `BIGINT AUTO_INCREMENT`；时间统一按 `Asia/Shanghai` 存取。
 
@@ -154,7 +154,7 @@ erDiagram
 
 索引：`idx_seek_status_expires(status, expires_at)`、`idx_seek_course_status(target_course_id, status)`、`idx_seek_author(author_id, status)`。
 
-> **这是对 SRS 的补强**：SRS §5.4 UC-06 的求组帖没有课程字段，但 FR-6/UC-08 要求按课程筛选和匹配。没有 `target_course_id`，求组帖无法与招募帖按课程对齐。建议 SRS v1.3 补上。
+> **这是对 SRS 的补强**：SRS §5.4 UC-06 的求组帖没有课程字段，但 FR-6/UC-08 要求按课程筛选和匹配。没有 `target_course_id`，求组帖无法与招募帖按课程对齐。建议 SRS v1.4 补上。
 
 ### 3.6 `application`
 

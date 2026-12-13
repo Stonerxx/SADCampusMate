@@ -20,10 +20,10 @@
 
 ```text
 SADCampusMate/
-├─ README.md                  # 项目说明（建议重写，见 SRS v1.3 diff §7）
+├─ README.md                  # 项目说明（建议重写，见 SRS v1.4 diff §7）
 ├─ docs/
 │  ├─ CampusMate_SRS.md       # 需求基线
-│  ├─ CampusMate_SRS_v1.3_diff.md
+│  ├─ CampusMate_SRS_v1.4_diff.md
 │  ├─ design/                 # P0 设计（已冻结）
 │  └─ proposal.md             # 原 README 选题提案（建议归档）
 ├─ miniprogram/               # 小程序
@@ -65,7 +65,7 @@ SADCampusMate/
 | `main` | 可运行版本 | 保护分支；只通过 PR 合并 |
 | `feat/<module>-<short>` | 新功能 | 例：`feat/post-create`、`feat/app-review` |
 | `fix/<module>-<short>` | 修 bug | 例：`fix/contact-leak` |
-| `docs/<topic>` | 文档 | 例：`docs/srs-v1.3` |
+| `docs/<topic>` | 文档 | 例：`docs/srs-v1.4` |
 | `design/<topic>` | 设计 | 例：`design/p0-baseline` |
 
 - 分支从 `main` 拉，合并前先 `rebase main`（或 merge，团队统一一种）。
