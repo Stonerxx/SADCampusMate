@@ -1,0 +1,173 @@
+<view class="page detail" wx:if="{{loading}}">
+  <view class="skeleton detail-skeleton">
+    <view class="skeleton__line skeleton__line--short"></view>
+    <view class="skeleton__line skeleton__line--title"></view>
+    <view class="skeleton__line"></view>
+    <view class="skeleton__line"></view>
+  </view>
+</view>
+
+<view class="page detail" wx:elif="{{error}}">
+  <view class="empty">
+    <view class="empty__icon">!</view>
+    <view class="empty__title">加载失败</view>
+    <view>{{error}}</view>
+    <view class="btn btn--ghost btn--small retry" bindtap="onRetry">重试</view>
+  </view>
+</view>
+
+<view class="page detail" wx:else>
+  <view class="detail-hero">
+    <view class="detail-hero__top">
+      <view class="course-badge course-badge--light">{{post.courseName}}</view>
+      <view class="status status--{{post.statusClass}}">{{post.statusText}}</view>
+    </view>
+    <view class="detail-hero__title">{{post.title}}</view>
+
+    <view class="author">
+      <view class="author__avatar">{{post.authorInitial}}</view>
+      <view class="author__info">
+        <view class="author__name">{{post.authorName}}</view>
+        <view class="author__meta">{{post.authorMeta}}</view>
+      </view>
+      <view class="author__role">{{post.capacityText}}</view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section__title">{{post.isSeek ? '自我介绍' : '项目简介'}}</view>
+    <view class="section__text">{{post.descriptionText}}</view>
+  </view>
+
+  <view class="section">
+    <view class="section__title">技能与角色</view>
+    <view class="tags">
+      <text class="tag" wx:for="{{post.skills}}" wx:for-item="skill" wx:key="*this">{{skill}}</text>
+    </view>
+    <view class="kv">
+      <text class="kv__k">{{post.isSeek ? '期望角色' : '角色要求'}}</text>
+      <text class="kv__v">{{post.roleText}}</text>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section__title">时间与地点</view>
+    <view class="kv">
+      <text class="kv__k">可用时间</text>
+      <text class="kv__v">{{post.timeText}}</text>
+    </view>
+    <view class="kv" wx:if="{{!post.isSeek}}">
+      <text class="kv__k">地点</text>
+      <text class="kv__v">{{post.locationText}}</text>
+    </view>
+    <view class="kv" wx:if="{{post.isSeek}}">
+      <text class="kv__k">接受邀请</text>
+      <text class="kv__v">{{post.acceptInvitation ? '开启' : '关闭'}}</text>
+    </view>
+    <view class="kv">
+      <text class="kv__k">{{post.isSeek ? '有效期' : '截止时间'}}</text>
+      <text class="kv__v">{{post.deadlineText}}（{{post.deadlineDate}}）</text>
+    </view>
+  </view>
+
+  <view class="section match" wx:if="{{post.showMatch}}">
+    <view class="match__head">
+      <view>
+        <view class="section__title">匹配分析</view>
+        <view class="muted small">{{post.matchSource}}</view>
+      </view>
+      <view class="score">
+        <text class="score__num">{{post.match.score}}</text>
+        <text class="score__unit">分</text>
+      </view>
+    </view>
+
+    <view class="match__reason">{{post.match.reason}}</view>
+
+    <view class="facts">
+      <view class="fact" wx:for="{{post.matchFacts}}" wx:key="code">
+        <text class="fact__code">{{item.detail}}</text>
+        <text class="fact__weight {{item.weight === 0 ? 'is-zero' : ''}}">+{{item.weight}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="section contact">
+    <view class="contact__icon">锁</view>
+    <view class="contact__body">
+      <view class="section__title">联系方式</view>
+      <view class="muted small">双方确认组队后，才展示对方授权公开的手机号 / QQ</view>
+    </view>
+  </view>
+
+  <view class="detail-bottom">
+    <view class="detail-bottom__inner">
+      <button
+        wx:if="{{post.isSeek}}"
+        class="btn {{post.actionClass}}"
+        bindtap="onInviteTap"
+      >
+        {{post.actionText}}
+      </button>
+      <button
+        wx:else
+        class="btn {{post.actionClass}}"
+        bindtap="onApplyTap"
+      >
+        {{post.actionText}}
+      </button>
+    </view>
+    <view class="safe-bottom"></view>
+  </view>
+
+  <view class="mask" wx:if="{{showSubscribe}}" bindtap="onSubscribeCancel"></view>
+  <view class="subscribe-card" wx:if="{{showSubscribe}}" catchtap="noop">
+    <view class="subscribe-card__icon">🔔</view>
+    <view class="subscribe-card__title">申请订阅消息通知</view>
+    <view class="subscribe-card__text">
+      为保证及时收到「审核结果通知」，请允许订阅消息。
+    </view>
+    <view class="subscribe-card__hint">拒绝后可在消息中心重新开启</view>
+    <view class="subscribe-card__actions">
+      <view class="btn btn--ghost subscribe-btn" bindtap="onSubscribeCancel">取消</view>
+      <view class="btn btn--primary subscribe-btn" bindtap="onSubscribeAllow">允许</view>
+    </view>
+  </view>
+
+  <view class="mask" wx:if="{{showApply}}" bindtap="onApplyClose"></view>
+  <view class="apply-sheet" wx:if="{{showApply}}" catchtap="noop">
+    <view class="sheet__handle"></view>
+    <view class="sheet__title">申请加入</view>
+    <view class="apply-tip">对方会在消息中心看到你的申请；通过后即可查看联系方式。</view>
+
+    <view class="field">
+      <view class="field__label">申请理由</view>
+      <textarea
+        class="field__textarea"
+        placeholder="简单介绍你的技能、时间和想做的部分"
+        value="{{applyReason}}"
+        maxlength="500"
+        bindinput="onReasonInput"
+      ></textarea>
+    </view>
+
+    <view class="field">
+      <view class="field__label">期望角色</view>
+      <input
+        class="field__input"
+        placeholder="如：前端 / 后端 / 文档"
+        value="{{applyRole}}"
+        maxlength="64"
+        bindinput="onRoleInput"
+      />
+    </view>
+
+    <view class="apply-actions">
+      <view class="btn btn--ghost apply-btn" bindtap="onApplyClose">取消</view>
+      <view class="btn btn--primary apply-btn" bindtap="onSubmitApply">
+        {{submitting ? '提交中…' : '提交申请'}}
+      </view>
+    </view>
+    <view class="safe-bottom"></view>
+  </view>
+</view>
