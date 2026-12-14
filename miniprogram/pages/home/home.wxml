@@ -5,7 +5,10 @@
         <view class="hero__title">找到一起做课设的人</view>
         <view class="hero__subtitle">发布需求 · 筛选 · 双方确认</view>
       </view>
-      <view class="hero__avatar" bindtap="onMeTap">{{userInitial}}</view>
+      <view class="hero__actions">
+        <view class="hero__refresh" bindtap="onRefreshTap">↻</view>
+        <view class="hero__avatar" bindtap="onMeTap">{{userInitial}}</view>
+      </view>
     </view>
 
     <view class="privacy">

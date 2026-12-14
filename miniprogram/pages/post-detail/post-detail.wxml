@@ -125,7 +125,7 @@
     <view class="subscribe-card__icon">🔔</view>
     <view class="subscribe-card__title">申请订阅消息通知</view>
     <view class="subscribe-card__text">
-      为保证及时收到「审核结果通知」，请允许订阅消息（UC-19）。
+      为保证及时收到「审核结果通知」，请允许订阅消息。
     </view>
     <view class="subscribe-card__hint">拒绝后可在消息中心重新开启</view>
     <view class="subscribe-card__actions">

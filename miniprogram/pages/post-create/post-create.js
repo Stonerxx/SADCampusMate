@@ -1,29 +1,57 @@
 const api = require('../../services/api');
 const fmt = require('../../utils/format');
 
-const TIME_OPTIONS = [
-  { value: 'MON_AM', label: '周一上午' },
-  { value: 'MON_PM', label: '周一下午' },
-  { value: 'MON_EVENING', label: '周一晚上' },
-  { value: 'TUE_AM', label: '周二上午' },
-  { value: 'TUE_PM', label: '周二下午' },
-  { value: 'TUE_EVENING', label: '周二晚上' },
-  { value: 'WED_AM', label: '周三上午' },
-  { value: 'WED_PM', label: '周三下午' },
-  { value: 'WED_EVENING', label: '周三晚上' },
-  { value: 'THU_AM', label: '周四上午' },
-  { value: 'THU_PM', label: '周四下午' },
-  { value: 'THU_EVENING', label: '周四晚上' },
-  { value: 'FRI_AM', label: '周五上午' },
-  { value: 'FRI_PM', label: '周五下午' },
-  { value: 'FRI_EVENING', label: '周五晚上' },
-  { value: 'SAT_AM', label: '周六上午' },
-  { value: 'SAT_PM', label: '周六下午' },
-  { value: 'SAT_EVENING', label: '周六晚上' },
-  { value: 'SUN_AM', label: '周日上午' },
-  { value: 'SUN_PM', label: '周日下午' },
-  { value: 'SUN_EVENING', label: '周日晚上' }
+const DAYS = [
+  { day: 'MON', label: '周一' },
+  { day: 'TUE', label: '周二' },
+  { day: 'WED', label: '周三' },
+  { day: 'THU', label: '周四' },
+  { day: 'FRI', label: '周五' },
+  { day: 'SAT', label: '周六' },
+  { day: 'SUN', label: '周日' }
 ];
+const SLOT_LABELS = [
+  { key: 'AM', label: '上午' },
+  { key: 'PM', label: '下午' },
+  { key: 'EVENING', label: '晚上' }
+];
+const TIME_GROUPS = DAYS.map(function (d) {
+  return {
+    day: d.day,
+    label: d.label,
+    allActive: false,
+    slots: SLOT_LABELS.map(function (s) {
+      return {
+        value: d.day + '_' + s.key,
+        label: s.label,
+        active: false
+      };
+    })
+  };
+});
+
+function collectTimeSlots(groups) {
+  const values = [];
+  groups.forEach(function (group) {
+    group.slots.forEach(function (slot) {
+      if (slot.active) values.push(slot.value);
+    });
+  });
+  return values;
+}
+
+function emptyErrors() {
+  return {
+    course: '',
+    title: '',
+    description: '',
+    intro: '',
+    expectedRole: '',
+    skills: '',
+    timeSlots: '',
+    deadline: ''
+  };
+}
 
 Page({
   data: {
@@ -45,10 +73,9 @@ Page({
     },
     skills: [],
     skillInput: '',
-    timeOptions: TIME_OPTIONS.map(function (item) {
-      return Object.assign({}, item, { active: false });
-    }),
+    timeGroups: TIME_GROUPS,
     timeSlots: [],
+    errors: emptyErrors(),
     validityOptions: ['7 天', '15 天', '30 天'],
     validityDays: [7, 15, 30],
     validityIndex: 1,
@@ -96,7 +123,8 @@ Page({
     this.setData({
       type: type,
       showPolish: type === 'SEEK' ? this.data.showPolish : false,
-      submitText: type === 'TEAM' ? '发布招募帖' : '发布求组帖'
+      submitText: type === 'TEAM' ? '发布招募帖' : '发布求组帖',
+      errors: emptyErrors()
     });
   },
 
@@ -108,6 +136,9 @@ Page({
     if (field === 'intro') {
       patch.showPolish = false;
     }
+    if (this.data.errors[field]) {
+      patch['errors.' + field] = '';
+    }
     this.setData(patch);
   },
 
@@ -117,7 +148,8 @@ Page({
     this.setData({
       courseIndex: index,
       courseName: index === 0 ? '选择课程' : fmt.courseText(course),
-      'form.courseId': index === 0 ? null : course.id
+      'form.courseId': index === 0 ? null : course.id,
+      'errors.course': ''
     });
   },
 
@@ -148,7 +180,8 @@ Page({
     }
     this.setData({
       skills: this.data.skills.concat([skill]),
-      skillInput: ''
+      skillInput: '',
+      'errors.skills': ''
     });
   },
 
@@ -159,29 +192,53 @@ Page({
     this.setData({ skills: skills });
   },
 
-  onToggleTime(e) {
-    const value = e.currentTarget.dataset.value;
-    const slots = this.data.timeSlots.slice();
-    const index = slots.indexOf(value);
-    if (index >= 0) {
-      slots.splice(index, 1);
-    } else {
-      if (slots.length >= 6) {
-        wx.showToast({ title: '最多选 6 个时间段', icon: 'none' });
-        return;
-      }
-      slots.push(value);
-    }
-    const timeOptions = this.data.timeOptions.map(function (item) {
-      return Object.assign({}, item, {
-        active: slots.indexOf(item.value) >= 0
+  onToggleDay(e) {
+    const dayIndex = Number(e.currentTarget.dataset.day);
+    const targetAll = !this.data.timeGroups[dayIndex].allActive;
+    const groups = this.data.timeGroups.map(function (group, index) {
+      if (index !== dayIndex) return group;
+      return Object.assign({}, group, {
+        allActive: targetAll,
+        slots: group.slots.map(function (slot) {
+          return Object.assign({}, slot, { active: targetAll });
+        })
       });
     });
-    this.setData({ timeSlots: slots, timeOptions: timeOptions });
+    this.setData({
+      timeGroups: groups,
+      timeSlots: collectTimeSlots(groups),
+      'errors.timeSlots': ''
+    });
+  },
+
+  onToggleSlot(e) {
+    const dayIndex = Number(e.currentTarget.dataset.day);
+    const slotIndex = Number(e.currentTarget.dataset.slot);
+    const groups = this.data.timeGroups.map(function (group, gi) {
+      if (gi !== dayIndex) return group;
+      const slots = group.slots.map(function (slot, si) {
+        if (si !== slotIndex) return slot;
+        return Object.assign({}, slot, { active: !slot.active });
+      });
+      return Object.assign({}, group, {
+        slots: slots,
+        allActive: slots.every(function (slot) {
+          return slot.active;
+        })
+      });
+    });
+    this.setData({
+      timeGroups: groups,
+      timeSlots: collectTimeSlots(groups),
+      'errors.timeSlots': ''
+    });
   },
 
   onDeadlineChange(e) {
-    this.setData({ 'form.deadline': e.detail.value });
+    this.setData({
+      'form.deadline': e.detail.value,
+      'errors.deadline': ''
+    });
   },
 
   onValidityChange(e) {
@@ -190,7 +247,8 @@ Page({
     this.setData({
       validityIndex: index,
       validityLabel: this.data.validityOptions[index],
-      expiresText: fmt.addDays(fmt.todayStr(), days)
+      expiresText: fmt.addDays(fmt.todayStr(), days),
+      'errors.deadline': ''
     });
   },
 
@@ -230,7 +288,8 @@ Page({
     if (!this.data.polishSuggestion) return;
     this.setData({
       'form.intro': this.data.polishSuggestion,
-      showPolish: false
+      showPolish: false,
+      'errors.intro': ''
     });
     wx.showToast({ title: '已应用建议', icon: 'success' });
   },
@@ -241,43 +300,89 @@ Page({
 
   validate() {
     const form = this.data.form;
-    if (!form.courseId) return '请选择课程';
-    if (!form.title.trim() || form.title.trim().length < 2) {
-      return '标题至少 2 个字';
-    }
-    if (this.data.skills.length === 0) return '至少添加 1 个技能标签';
-    if (this.data.timeSlots.length === 0) return '至少选择 1 个可用时间';
+    const type = this.data.type;
+    const errors = emptyErrors();
 
-    if (this.data.type === 'TEAM') {
+    if (!form.courseId) errors.course = '请选择课程';
+    if (!form.title.trim() || form.title.trim().length < 2) {
+      errors.title = '标题至少 2 个字';
+    }
+    if (this.data.skills.length === 0) {
+      errors.skills = '至少添加 1 个技能标签';
+    }
+    if (this.data.timeSlots.length === 0) {
+      errors.timeSlots = '至少选择 1 个可用时间';
+    }
+
+    if (type === 'TEAM') {
       if (!form.description.trim() || form.description.trim().length < 10) {
-        return '项目简介至少 10 个字';
+        errors.description = '项目简介至少 10 个字';
       }
-      if (form.capacity < 2 || form.capacity > 20) {
-        return '团队人数需在 2–20 之间';
-      }
-      if (!form.deadline) return '请选择申请截止日期';
-      if (form.deadline < this.data.today) return '截止日期不能早于今天';
-      const expires = fmt.addDays(
-        fmt.todayStr(),
-        this.data.validityDays[this.data.validityIndex]
-      );
-      if (form.deadline > expires) {
-        return '截止日期不能晚于有效期，请延长有效期';
+      if (!form.deadline) {
+        errors.deadline = '请选择申请截止日期';
+      } else if (form.deadline < this.data.today) {
+        errors.deadline = '截止日期不能早于今天';
+      } else {
+        const expires = fmt.addDays(
+          fmt.todayStr(),
+          this.data.validityDays[this.data.validityIndex]
+        );
+        if (form.deadline > expires) {
+          errors.deadline = '截止日期不能晚于有效期，请延长有效期';
+        }
       }
     } else {
       if (!form.intro.trim() || form.intro.trim().length < 10) {
-        return '自我介绍至少 10 个字';
+        errors.intro = '自我介绍至少 10 个字';
       }
-      if (!form.expectedRole.trim()) return '请填写期望角色';
+      if (!form.expectedRole.trim()) {
+        errors.expectedRole = '请填写期望角色';
+      }
     }
-    return null;
+
+    const order =
+      type === 'TEAM'
+        ? ['course', 'title', 'description', 'deadline', 'skills', 'timeSlots']
+        : ['course', 'title', 'intro', 'expectedRole', 'skills', 'timeSlots'];
+
+    let firstField = '';
+    for (let i = 0; i < order.length; i += 1) {
+      if (errors[order[i]]) {
+        firstField = order[i];
+        break;
+      }
+    }
+
+    return {
+      valid: !firstField,
+      errors: errors,
+      firstField: firstField
+    };
   },
 
   onSubmit() {
     if (this.data.submitting) return;
-    const error = this.validate();
-    if (error) {
-      wx.showToast({ title: error, icon: 'none' });
+    const result = this.validate();
+    this.setData({ errors: result.errors });
+    if (!result.valid) {
+      wx.showToast({
+        title: result.errors[result.firstField],
+        icon: 'none'
+      });
+      const idMap = {
+        course: 'field-course',
+        title: 'field-title',
+        description: 'field-description',
+        intro: 'field-intro',
+        expectedRole: 'field-role',
+        deadline: 'field-deadline',
+        skills: 'field-skills',
+        timeSlots: 'field-time'
+      };
+      wx.pageScrollTo({
+        selector: '#' + (idMap[result.firstField] || 'field-course'),
+        duration: 250
+      });
       return;
     }
 
@@ -317,6 +422,7 @@ Page({
         const app = getApp();
         if (app && app.globalData) {
           app.globalData.feedDirty = true;
+          app.globalData.resetFeedFilters = true;
         }
         this.setData({ submitting: false });
         wx.showToast({

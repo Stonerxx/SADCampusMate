@@ -5,6 +5,7 @@ App({
   globalData: {
     user: null,
     feedDirty: false,
+    resetFeedFilters: false,
     config
   },
 

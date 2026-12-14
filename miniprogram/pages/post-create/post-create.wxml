@@ -19,7 +19,7 @@
   <view class="form-section">
     <view class="form-section__title">基本信息</view>
 
-    <view class="field">
+    <view class="field" id="field-course">
       <view class="field__label">课程 <text class="required">*</text></view>
       <picker
         mode="selector"
@@ -27,17 +27,18 @@
         value="{{courseIndex}}"
         bindchange="onCourseChange"
       >
-        <view class="picker-value {{form.courseId ? '' : 'is-placeholder'}}">
+        <view class="picker-value {{form.courseId ? '' : 'is-placeholder'}} {{errors.course ? 'is-error' : ''}}">
           {{courseName}}
           <text class="picker-arrow">›</text>
         </view>
       </picker>
+      <view class="field__error" wx:if="{{errors.course}}">{{errors.course}}</view>
     </view>
 
-    <view class="field">
+    <view class="field" id="field-title">
       <view class="field__label">标题 <text class="required">*</text></view>
       <input
-        class="input"
+        class="input {{errors.title ? 'is-error' : ''}}"
         placeholder="一句话说明你要找什么"
         value="{{form.title}}"
         maxlength="60"
@@ -45,33 +46,36 @@
         bindinput="onFieldInput"
       />
       <view class="field__hint">{{form.title.length}}/60</view>
+      <view class="field__error" wx:if="{{errors.title}}">{{errors.title}}</view>
     </view>
 
-    <view class="field" wx:if="{{type === 'TEAM'}}">
+    <view class="field" id="field-description" wx:if="{{type === 'TEAM'}}">
       <view class="field__label">项目简介 <text class="required">*</text></view>
       <textarea
-        class="textarea"
+        class="textarea {{errors.description ? 'is-error' : ''}}"
         placeholder="项目做什么、目前进度、希望队友负责什么"
         value="{{form.description}}"
         maxlength="500"
         data-field="description"
         bindinput="onFieldInput"
       ></textarea>
+      <view class="field__error" wx:if="{{errors.description}}">{{errors.description}}</view>
     </view>
 
-    <view class="field" wx:else>
+    <view class="field" id="field-intro" wx:else>
       <view class="field__label-row">
         <view class="field__label">自我介绍 <text class="required">*</text></view>
         <view class="ai-btn" bindtap="onPolishTap">{{polishing ? '润色中…' : 'AI 润色'}}</view>
       </view>
       <textarea
-        class="textarea"
+        class="textarea {{errors.intro ? 'is-error' : ''}}"
         placeholder="你的技能、做过什么、想找什么样的队伍"
         value="{{form.intro}}"
         maxlength="500"
         data-field="intro"
         bindinput="onFieldInput"
       ></textarea>
+      <view class="field__error" wx:if="{{errors.intro}}">{{errors.intro}}</view>
 
       <view class="ai-card" wx:if="{{showPolish}}">
         <view class="ai-card__head">
@@ -83,7 +87,7 @@
           <view class="btn btn--primary btn--small" bindtap="onApplyPolish">应用</view>
           <view class="btn btn--ghost btn--small" bindtap="onIgnorePolish">忽略</view>
         </view>
-        <view class="field__hint">建议由 AI 生成，发布权在你（AI-AUT）</view>
+        <view class="field__hint">建议由 AI 生成，发布权在你</view>
       </view>
     </view>
   </view>
@@ -125,7 +129,7 @@
       />
     </view>
 
-    <view class="field">
+    <view class="field" id="field-deadline">
       <view class="field__label">申请截止日期 <text class="required">*</text></view>
       <picker
         mode="date"
@@ -134,11 +138,12 @@
         value="{{form.deadline}}"
         bindchange="onDeadlineChange"
       >
-        <view class="picker-value">
+        <view class="picker-value {{errors.deadline ? 'is-error' : ''}}">
           {{form.deadline || '选择日期'}}
           <text class="picker-arrow">›</text>
         </view>
       </picker>
+      <view class="field__error" wx:if="{{errors.deadline}}">{{errors.deadline}}</view>
     </view>
 
     <view class="field">
@@ -154,29 +159,30 @@
           <text class="picker-arrow">›</text>
         </view>
       </picker>
-      <view class="field__hint">截止日期不能晚于有效期到期日（BR-5）</view>
+      <view class="field__hint">截止日期不能晚于有效期到期日</view>
     </view>
   </view>
 
   <view class="form-section" wx:else>
     <view class="form-section__title">求组设置</view>
 
-    <view class="field">
+    <view class="field" id="field-role">
       <view class="field__label">期望角色 <text class="required">*</text></view>
       <input
-        class="input"
+        class="input {{errors.expectedRole ? 'is-error' : ''}}"
         placeholder="如：前端 / 后端 / 文档"
         value="{{form.expectedRole}}"
         maxlength="60"
         data-field="expectedRole"
         bindinput="onFieldInput"
       />
+      <view class="field__error" wx:if="{{errors.expectedRole}}">{{errors.expectedRole}}</view>
     </view>
 
     <view class="field field--row">
       <view>
         <view class="field__label">接受团队邀请</view>
-        <view class="field__hint">关闭后，团队不能主动邀请你（BR-8）</view>
+        <view class="field__hint">关闭后，团队不能主动邀请你</view>
       </view>
       <switch checked="{{acceptInvitation}}" color="#2f6fed" bindchange="onAcceptChange" />
     </view>
@@ -197,9 +203,9 @@
     </view>
   </view>
 
-  <view class="form-section">
+  <view class="form-section" id="field-skills">
     <view class="form-section__title">技能标签 <text class="required">*</text></view>
-    <view class="skill-input">
+    <view class="skill-input {{errors.skills ? 'is-error' : ''}}">
       <input
         class="input skill-input__field"
         placeholder="输入技能后点添加，如 Java"
@@ -218,22 +224,44 @@
       </view>
     </view>
     <view class="field__hint" wx:else>至少添加 1 个，最多 8 个</view>
+    <view class="field__error" wx:if="{{errors.skills}}">{{errors.skills}}</view>
   </view>
 
-  <view class="form-section">
+  <view class="form-section" id="field-time">
     <view class="form-section__title">可用时间 <text class="required">*</text></view>
-    <view class="pills">
+    <view class="time-groups">
       <view
-        class="pill {{item.active ? 'pill--active' : ''}}"
-        wx:for="{{timeOptions}}"
-        wx:key="value"
-        data-value="{{item.value}}"
-        bindtap="onToggleTime"
+        class="time-group"
+        wx:for="{{timeGroups}}"
+        wx:for-item="group"
+        wx:for-index="gi"
+        wx:key="day"
       >
-        {{item.label}}
+        <view
+          class="time-group__day {{group.allActive ? 'is-active' : ''}}"
+          data-day="{{gi}}"
+          bindtap="onToggleDay"
+        >
+          {{group.label}}
+        </view>
+        <view class="time-group__slots">
+          <view
+            class="time-slot {{slot.active ? 'is-active' : ''}}"
+            wx:for="{{group.slots}}"
+            wx:for-item="slot"
+            wx:for-index="si"
+            wx:key="value"
+            data-day="{{gi}}"
+            data-slot="{{si}}"
+            bindtap="onToggleSlot"
+          >
+            {{slot.label}}
+          </view>
+        </view>
       </view>
     </view>
-    <view class="field__hint">最多选 6 个时间段，用于匹配和筛选</view>
+    <view class="field__hint">点“周x”可一次选中/取消当天三段；再点具体时段可微调</view>
+    <view class="field__error" wx:if="{{errors.timeSlots}}">{{errors.timeSlots}}</view>
   </view>
 
   <view class="create-tip">

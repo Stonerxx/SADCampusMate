@@ -63,6 +63,19 @@ Page({
     const app = getApp();
     if (app.globalData.feedDirty) {
       app.globalData.feedDirty = false;
+      if (app.globalData.resetFeedFilters) {
+        app.globalData.resetFeedFilters = false;
+        this.setData({
+          keyword: '',
+          courseIndex: 0,
+          filterCourseId: null,
+          filterCourseName: '',
+          filterSkill: '',
+          filterTime: '',
+          filterTimeLabel: '',
+          hasFilter: false
+        });
+      }
       this.loadFeed();
     }
     if (app.globalData.user && !this.data.user) {
@@ -278,6 +291,10 @@ Page({
   },
 
   onRetry() {
+    this.loadFeed();
+  },
+
+  onRefreshTap() {
     this.loadFeed();
   },
 

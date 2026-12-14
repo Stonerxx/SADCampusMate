@@ -248,25 +248,84 @@
   font-size: 26rpx;
 }
 
-.pills {
-  display: flex;
-  flex-wrap: wrap;
+.time-groups {
+  margin-top: 6rpx;
 }
 
-.pill {
-  padding: 12rpx 24rpx;
-  margin: 0 14rpx 14rpx 0;
-  border-radius: 999rpx;
+.time-group {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.time-group__day {
+  width: 112rpx;
+  height: 64rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14rpx;
   background: #f6f8fc;
+  border: 2rpx solid #e8ecf4;
   color: #536079;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+
+.time-group__day.is-active {
+  background: #2f6fed;
+  border-color: #2f6fed;
+  color: #fff;
+}
+
+.time-group__slots {
+  flex: 1;
+  display: flex;
+  margin-left: 12rpx;
+}
+
+.time-slot {
+  flex: 1;
+  height: 64rpx;
+  margin-left: 10rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14rpx;
+  background: #f6f8fc;
+  border: 2rpx solid #e8ecf4;
+  color: #7c8698;
   font-size: 24rpx;
 }
 
-.pill--active {
+.time-slot:first-child {
+  margin-left: 0;
+}
+
+.time-slot.is-active {
   background: #eaf0ff;
+  border-color: #c9d8ff;
   color: #2f6fed;
   font-weight: 600;
-  border: 2rpx solid #c9d8ff;
+}
+
+.field__error {
+  margin-top: 8rpx;
+  color: #f04438;
+  font-size: 22rpx;
+}
+
+.input.is-error,
+.textarea.is-error,
+.picker-value.is-error {
+  border: 2rpx solid #f04438;
+  background: #fff5f4;
+}
+
+.skill-input.is-error .input {
+  border: 2rpx solid #f04438;
+  background: #fff5f4;
 }
 
 .create-tip {

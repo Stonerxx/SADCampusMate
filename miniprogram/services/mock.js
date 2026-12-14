@@ -406,10 +406,9 @@ function decorateSeek(post) {
 }
 
 function textOf(post) {
+  // keyword 只搜标题/课程/技能/角色，不搜简介，避免“数据库”搜到简介里提到数据库的帖子
   return [
     post.title,
-    post.description,
-    post.intro,
     post.roleRequirements,
     post.expectedRole,
     (post.skills || []).join(' '),
