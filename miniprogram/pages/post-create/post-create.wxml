@@ -1,0 +1,235 @@
+<view class="page create">
+  <view class="type-switch">
+    <view
+      class="type-switch__item {{type === 'TEAM' ? 'is-active' : ''}}"
+      data-type="TEAM"
+      bindtap="onTypeChange"
+    >
+      招募团队
+    </view>
+    <view
+      class="type-switch__item {{type === 'SEEK' ? 'is-active' : ''}}"
+      data-type="SEEK"
+      bindtap="onTypeChange"
+    >
+      找团队
+    </view>
+  </view>
+
+  <view class="form-section">
+    <view class="form-section__title">基本信息</view>
+
+    <view class="field">
+      <view class="field__label">课程 <text class="required">*</text></view>
+      <picker
+        mode="selector"
+        range="{{courseNames}}"
+        value="{{courseIndex}}"
+        bindchange="onCourseChange"
+      >
+        <view class="picker-value {{form.courseId ? '' : 'is-placeholder'}}">
+          {{courseName}}
+          <text class="picker-arrow">›</text>
+        </view>
+      </picker>
+    </view>
+
+    <view class="field">
+      <view class="field__label">标题 <text class="required">*</text></view>
+      <input
+        class="input"
+        placeholder="一句话说明你要找什么"
+        value="{{form.title}}"
+        maxlength="60"
+        data-field="title"
+        bindinput="onFieldInput"
+      />
+      <view class="field__hint">{{form.title.length}}/60</view>
+    </view>
+
+    <view class="field" wx:if="{{type === 'TEAM'}}">
+      <view class="field__label">项目简介 <text class="required">*</text></view>
+      <textarea
+        class="textarea"
+        placeholder="项目做什么、目前进度、希望队友负责什么"
+        value="{{form.description}}"
+        maxlength="500"
+        data-field="description"
+        bindinput="onFieldInput"
+      ></textarea>
+    </view>
+
+    <view class="field" wx:else>
+      <view class="field__label">自我介绍 <text class="required">*</text></view>
+      <textarea
+        class="textarea"
+        placeholder="你的技能、做过什么、想找什么样的队伍"
+        value="{{form.intro}}"
+        maxlength="500"
+        data-field="intro"
+        bindinput="onFieldInput"
+      ></textarea>
+    </view>
+  </view>
+
+  <view class="form-section" wx:if="{{type === 'TEAM'}}">
+    <view class="form-section__title">团队设置</view>
+
+    <view class="field">
+      <view class="field__label">团队总人数（含发起者）</view>
+      <view class="stepper">
+        <view class="stepper__btn" bindtap="onCapacityMinus">−</view>
+        <view class="stepper__value">{{form.capacity}}</view>
+        <view class="stepper__btn" bindtap="onCapacityPlus">＋</view>
+        <view class="stepper__hint">可招 {{form.capacity - 1}} 人</view>
+      </view>
+    </view>
+
+    <view class="field">
+      <view class="field__label">角色 / 技能要求</view>
+      <input
+        class="input"
+        placeholder="如：后端 1 人，熟悉 Spring Boot"
+        value="{{form.roleRequirements}}"
+        maxlength="120"
+        data-field="roleRequirements"
+        bindinput="onFieldInput"
+      />
+    </view>
+
+    <view class="field">
+      <view class="field__label">地点</view>
+      <input
+        class="input"
+        placeholder="如：图书馆 3 楼 / 线上"
+        value="{{form.location}}"
+        maxlength="60"
+        data-field="location"
+        bindinput="onFieldInput"
+      />
+    </view>
+
+    <view class="field">
+      <view class="field__label">申请截止日期 <text class="required">*</text></view>
+      <picker
+        mode="date"
+        start="{{today}}"
+        end="{{maxDate}}"
+        value="{{form.deadline}}"
+        bindchange="onDeadlineChange"
+      >
+        <view class="picker-value">
+          {{form.deadline || '选择日期'}}
+          <text class="picker-arrow">›</text>
+        </view>
+      </picker>
+    </view>
+
+    <view class="field">
+      <view class="field__label">帖子有效期</view>
+      <picker
+        mode="selector"
+        range="{{validityOptions}}"
+        value="{{validityIndex}}"
+        bindchange="onValidityChange"
+      >
+        <view class="picker-value">
+          {{validityLabel}}（至 {{expiresText}}）
+          <text class="picker-arrow">›</text>
+        </view>
+      </picker>
+      <view class="field__hint">截止日期不能晚于有效期到期日（BR-5）</view>
+    </view>
+  </view>
+
+  <view class="form-section" wx:else>
+    <view class="form-section__title">求组设置</view>
+
+    <view class="field">
+      <view class="field__label">期望角色 <text class="required">*</text></view>
+      <input
+        class="input"
+        placeholder="如：前端 / 后端 / 文档"
+        value="{{form.expectedRole}}"
+        maxlength="60"
+        data-field="expectedRole"
+        bindinput="onFieldInput"
+      />
+    </view>
+
+    <view class="field field--row">
+      <view>
+        <view class="field__label">接受团队邀请</view>
+        <view class="field__hint">关闭后，团队不能主动邀请你（BR-8）</view>
+      </view>
+      <switch checked="{{acceptInvitation}}" color="#2f6fed" bindchange="onAcceptChange" />
+    </view>
+
+    <view class="field">
+      <view class="field__label">帖子有效期</view>
+      <picker
+        mode="selector"
+        range="{{validityOptions}}"
+        value="{{validityIndex}}"
+        bindchange="onValidityChange"
+      >
+        <view class="picker-value">
+          {{validityLabel}}（至 {{expiresText}}）
+          <text class="picker-arrow">›</text>
+        </view>
+      </picker>
+    </view>
+  </view>
+
+  <view class="form-section">
+    <view class="form-section__title">技能标签 <text class="required">*</text></view>
+    <view class="skill-input">
+      <input
+        class="input skill-input__field"
+        placeholder="输入技能后点添加，如 Java"
+        value="{{skillInput}}"
+        maxlength="20"
+        confirm-type="done"
+        bindinput="onSkillInput"
+        bindconfirm="onAddSkill"
+      />
+      <view class="skill-input__btn" bindtap="onAddSkill">添加</view>
+    </view>
+    <view class="tags" wx:if="{{skills.length}}">
+      <view class="tag tag--removable" wx:for="{{skills}}" wx:key="*this">
+        {{item}}
+        <text class="tag__remove" data-index="{{index}}" bindtap="onRemoveSkill">×</text>
+      </view>
+    </view>
+    <view class="field__hint" wx:else>至少添加 1 个，最多 8 个</view>
+  </view>
+
+  <view class="form-section">
+    <view class="form-section__title">可用时间 <text class="required">*</text></view>
+    <view class="pills">
+      <view
+        class="pill {{item.active ? 'pill--active' : ''}}"
+        wx:for="{{timeOptions}}"
+        wx:key="value"
+        data-value="{{item.value}}"
+        bindtap="onToggleTime"
+      >
+        {{item.label}}
+      </view>
+    </view>
+    <view class="field__hint">最多选 6 个时间段，用于匹配和筛选</view>
+  </view>
+
+  <view class="create-tip">
+    发布后可在“我的帖子”里暂停、关闭或重新发布；到期会自动下架。
+  </view>
+
+  <view class="create-bottom">
+    <view class="create-bottom__inner">
+      <button class="btn btn--primary" bindtap="onSubmit">
+        {{submitting ? '发布中…' : submitText}}
+      </button>
+    </view>
+    <view class="safe-bottom"></view>
+  </view>
+</view>

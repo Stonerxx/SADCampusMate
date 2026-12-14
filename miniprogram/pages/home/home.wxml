@@ -1,0 +1,173 @@
+<view class="page home">
+  <view class="hero">
+    <view class="hero__top">
+      <view>
+        <view class="hero__title">CampusMate</view>
+        <view class="hero__subtitle">找到一起做课设的人</view>
+      </view>
+      <view class="hero__avatar" bindtap="onMeTap">{{userInitial}}</view>
+    </view>
+
+    <view class="search">
+      <text class="search__icon">⌕</text>
+      <input
+        class="search__input"
+        placeholder="搜课程、技能、帖子标题"
+        placeholder-class="search__placeholder"
+        value="{{keyword}}"
+        confirm-type="search"
+        bindinput="onKeywordInput"
+        bindconfirm="onSearchConfirm"
+      />
+      <view class="search__filter {{hasFilter ? 'is-active' : ''}}" bindtap="onToggleFilter">
+        筛选
+      </view>
+    </view>
+  </view>
+
+  <view class="tabs">
+    <view
+      class="tab {{tab === 'TEAM' ? 'is-active' : ''}}"
+      data-tab="TEAM"
+      bindtap="onTabChange"
+    >
+      招募团队
+    </view>
+    <view
+      class="tab {{tab === 'SEEK' ? 'is-active' : ''}}"
+      data-tab="SEEK"
+      bindtap="onTabChange"
+    >
+      找团队
+    </view>
+  </view>
+
+  <view class="filter-bar" wx:if="{{hasFilter}}">
+    <view class="filter-chip" wx:if="{{filterCourseName}}">{{filterCourseName}}</view>
+    <view class="filter-chip" wx:if="{{filterSkill}}">{{filterSkill}}</view>
+    <view class="filter-chip" wx:if="{{filterTimeLabel}}">{{filterTimeLabel}}</view>
+    <view class="filter-clear" bindtap="onResetFilters">清空</view>
+  </view>
+
+  <view class="list">
+    <block wx:if="{{loading && posts.length === 0}}">
+      <view class="skeleton" wx:for="{{skeletons}}" wx:key="*this">
+        <view class="skeleton__line skeleton__line--short"></view>
+        <view class="skeleton__line skeleton__line--title"></view>
+        <view class="skeleton__line"></view>
+        <view class="skeleton__line skeleton__line--short"></view>
+      </view>
+    </block>
+
+    <block wx:elif="{{error}}">
+      <view class="empty">
+        <view class="empty__icon">!</view>
+        <view class="empty__title">加载失败</view>
+        <view>{{error}}</view>
+        <view class="btn btn--ghost btn--small retry" bindtap="onRetry">重试</view>
+      </view>
+    </block>
+
+    <block wx:elif="{{posts.length === 0}}">
+      <view class="empty">
+        <view class="empty__icon">○</view>
+        <view class="empty__title">还没有合适的帖子</view>
+        <view>换个关键词或清空筛选试试</view>
+        <view class="btn btn--primary btn--small retry" bindtap="onCreateTap">发布一条</view>
+      </view>
+    </block>
+
+    <block wx:else>
+      <view
+        class="card post-card"
+        wx:for="{{posts}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        data-type="{{item.type}}"
+        bindtap="onPostTap"
+      >
+        <view class="card__top">
+          <view class="course-badge">{{item.courseName}}</view>
+          <view class="status status--{{item.statusClass}}">{{item.statusText}}</view>
+        </view>
+
+        <view class="card__title">{{item.title}}</view>
+
+        <view class="card__meta">
+          <text>{{item.authorName}}</text>
+          <text class="dot">·</text>
+          <text>{{item.capacityText}}</text>
+          <text class="match-pill" wx:if="{{!item.isSeek}}">匹配 {{item.matchScore}}</text>
+        </view>
+
+        <view class="card__tags">
+          <text class="tag" wx:for="{{item.skills}}" wx:for-item="skill" wx:key="*this">{{skill}}</text>
+        </view>
+
+        <view class="card__bottom">
+          <text class="muted small">{{item.timeText}}</text>
+          <text class="deadline small">{{item.deadlineText}}</text>
+        </view>
+
+        <view class="card__extra" wx:if="{{item.isSeek}}">
+          <text class="muted small">{{item.inviteText}}</text>
+        </view>
+      </view>
+
+      <view class="load-more">{{loadMoreText}}</view>
+    </block>
+  </view>
+
+  <view class="fab" bindtap="onCreateTap">＋</view>
+
+  <view class="mask" wx:if="{{showFilter}}" bindtap="onCloseFilter"></view>
+  <view class="sheet" wx:if="{{showFilter}}" catchtap="noop">
+    <view class="sheet__handle"></view>
+    <view class="sheet__title">筛选</view>
+
+    <view class="sheet__label">课程</view>
+    <picker
+      mode="selector"
+      range="{{courseNames}}"
+      value="{{courseIndex}}"
+      bindchange="onCourseChange"
+    >
+      <view class="sheet__picker">
+        {{filterCourseName || '全部课程'}}
+        <text class="sheet__arrow">›</text>
+      </view>
+    </picker>
+
+    <view class="sheet__label">技能</view>
+    <view class="pills">
+      <view
+        class="pill {{filterSkill === item ? 'pill--active' : ''}}"
+        wx:for="{{skillOptions}}"
+        wx:key="*this"
+        data-value="{{item}}"
+        bindtap="onSkillTap"
+      >
+        {{item}}
+      </view>
+    </view>
+
+    <view class="sheet__label">时间</view>
+    <view class="pills">
+      <view
+        class="pill {{filterTime === item.value ? 'pill--active' : ''}}"
+        wx:for="{{timeOptions}}"
+        wx:key="value"
+        data-value="{{item.value}}"
+        bindtap="onTimeTap"
+      >
+        {{item.label}}
+      </view>
+    </view>
+
+    <view class="sheet__actions">
+      <view class="btn btn--ghost sheet__btn" bindtap="onResetFilters">重置</view>
+      <view class="btn btn--primary sheet__btn" bindtap="onApplyFilter">应用筛选</view>
+    </view>
+    <view class="safe-bottom"></view>
+  </view>
+</view>

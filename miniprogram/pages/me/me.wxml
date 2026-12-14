@@ -1,0 +1,32 @@
+<view class="page me">
+  <view class="profile-card">
+    <view class="profile-card__avatar">{{userInitial}}</view>
+    <view class="profile-card__info">
+      <view class="profile-card__name">{{user ? user.nickname : '未登录'}}</view>
+      <view class="profile-card__meta" wx:if="{{user}}">
+        {{user.grade || '年级待补'}} · {{user.major || '专业待补'}}
+      </view>
+      <view class="profile-card__meta" wx:else>登录后可以发帖、申请和查看联系方式</view>
+    </view>
+  </view>
+
+  <view class="section" wx:if="{{user}}">
+    <view class="section__title">技能标签</view>
+    <view class="tags">
+      <text class="tag" wx:for="{{user.skills}}" wx:key="*this">{{item}}</text>
+      <text class="muted small" wx:if="{{!user.skills || user.skills.length === 0}}">还没有技能标签</text>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section__title">占位说明</view>
+    <view class="muted small">
+      个人中心、联系方式设置、我的帖子由前端 B 负责；这里先放登录态和 Mock 账号，方便联调。
+    </view>
+  </view>
+
+  <view class="me__actions">
+    <button class="btn btn--ghost" bindtap="onRefresh">{{loading ? '刷新中…' : '刷新登录态'}}</button>
+    <button class="btn btn--ghost me__logout" bindtap="onLogout" wx:if="{{user}}">退出登录</button>
+  </view>
+</view>

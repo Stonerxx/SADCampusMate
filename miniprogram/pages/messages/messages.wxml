@@ -1,0 +1,9 @@
+<view class="page messages">
+  <view class="empty">
+    <view class="empty__icon">✉</view>
+    <view class="empty__title">消息中心</view>
+    <view>申请、审核、邀请和到期提醒都会出现在这里</view>
+    <view class="muted small messages__note">前端 B 负责接入，当前为占位页</view>
+    <view class="btn btn--ghost btn--small messages__btn" bindtap="onRefresh">刷新</view>
+  </view>
+</view>

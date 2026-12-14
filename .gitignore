@@ -16,6 +16,7 @@ miniprogram/node_modules/
 *.iml
 *.ipr
 *.iws
+project.private.config.json
 
 # 环境与密钥
 .env
