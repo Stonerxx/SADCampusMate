@@ -255,6 +255,16 @@ UNIQUE KEY uk_member_active (team_post_id, user_id, active_flag)
 | `ai_usage` | `id, user_id, scene, status, tokens, cost DECIMAL(10,4), created_at`；`KEY(user_id, created_at)` |
 | `audit_log` | `id, actor_id, action, target_type, target_id, detail JSON, ip, created_at`；只追加 |
 
+### 3.11 实现补充（2026-12-14，随 V1 迁移入库）
+
+- 为满足 `/me/applications`、`/me/invitations`、成员列表与清理任务等查询，新增索引：
+  `idx_app_applicant(application.applicant_id, status)`、`idx_inv_invitee(invitation.invitee_id, status)`、
+  `idx_member_user(membership.user_id, status)`、`idx_audit_created(audit_log.created_at)`、
+  `idx_ai_cache_expires(ai_cache.expires_at)`、`idx_user_session_user(user_session.user_id)`。
+- `created_at` / `updated_at` 列加 `DEFAULT CURRENT_TIMESTAMP(3)`，便于种子数据与运维 SQL 直接插入；
+  应用内仍由 MyBatis-Plus `MetaObjectHandler` 填充，语义不变。
+- 全部业务外键使用真实 `FOREIGN KEY ... REFERENCES`（`fk_` 前缀），`post_skill` 按原设计保持无外键。
+
 ---
 
 ## 4. 枚举

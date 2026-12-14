@@ -1,0 +1,8 @@
+# AI 使用日志
+
+> 用途：记录每次 AI 辅助开发的工具、用途、验证方式与人工修正（CONTRIBUTING §7）。
+> 答辩与 SRS §11 / Assignment 3 的 Agentic Development Reflection、AI Tools Reflection 都从这里取材。
+
+| 日期 | 用途 | 工具 | 验证方式 | 人工修正 |
+|---|---|---|---|---|
+| 2026-12-14 | 后端骨架：`server/` 工程、Flyway V1（17 表）、登录/JWT/个人资料/课程目录接口 | Claude Code | `mvn compile` + `mvn test`（10 通过）；Testcontainers 迁移测试因本机无 Docker 跳过，待 CI 验证 | ① Windows Maven 默认 GBK 读源码 → pom 显式 UTF-8；② Javadoc 内 `/team-posts/*/contacts` 的 `*/` 提前终止注释导致编译错误；③ Lombok 1.18.38 不支持本机 JDK 25 → 弃用 Lombok，手写 getter/setter；④ MyBatis-Plus 3.5.9 分页插件拆包 → 补 `mybatis-plus-jsqlparser`；⑤ `@EnumValue` 只支持字段不支持方法 → 改为枚举字段映射 |
