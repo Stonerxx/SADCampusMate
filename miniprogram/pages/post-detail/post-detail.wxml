@@ -120,6 +120,20 @@
     <view class="safe-bottom"></view>
   </view>
 
+  <view class="mask" wx:if="{{showSubscribe}}" bindtap="onSubscribeCancel"></view>
+  <view class="subscribe-card" wx:if="{{showSubscribe}}" catchtap="noop">
+    <view class="subscribe-card__icon">🔔</view>
+    <view class="subscribe-card__title">申请订阅消息通知</view>
+    <view class="subscribe-card__text">
+      为保证及时收到「审核结果通知」，请允许订阅消息（UC-19）。
+    </view>
+    <view class="subscribe-card__hint">拒绝后可在消息中心重新开启</view>
+    <view class="subscribe-card__actions">
+      <view class="btn btn--ghost subscribe-btn" bindtap="onSubscribeCancel">取消</view>
+      <view class="btn btn--primary subscribe-btn" bindtap="onSubscribeAllow">允许</view>
+    </view>
+  </view>
+
   <view class="mask" wx:if="{{showApply}}" bindtap="onApplyClose"></view>
   <view class="apply-sheet" wx:if="{{showApply}}" catchtap="noop">
     <view class="sheet__handle"></view>

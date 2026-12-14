@@ -2,17 +2,22 @@
   <view class="hero">
     <view class="hero__top">
       <view>
-        <view class="hero__title">CampusMate</view>
-        <view class="hero__subtitle">找到一起做课设的人</view>
+        <view class="hero__title">找到一起做课设的人</view>
+        <view class="hero__subtitle">发布需求 · 筛选 · 双方确认</view>
       </view>
       <view class="hero__avatar" bindtap="onMeTap">{{userInitial}}</view>
+    </view>
+
+    <view class="privacy">
+      <text class="privacy__icon">🔒</text>
+      <text>公开信息流 · 联系方式仅在双方确认后可见</text>
     </view>
 
     <view class="search">
       <text class="search__icon">⌕</text>
       <input
         class="search__input"
-        placeholder="搜课程、技能、帖子标题"
+        placeholder="搜索课程 / 技能 / 关键词"
         placeholder-class="search__placeholder"
         value="{{keyword}}"
         confirm-type="search"
@@ -25,23 +30,6 @@
     </view>
   </view>
 
-  <view class="tabs">
-    <view
-      class="tab {{tab === 'TEAM' ? 'is-active' : ''}}"
-      data-tab="TEAM"
-      bindtap="onTabChange"
-    >
-      招募团队
-    </view>
-    <view
-      class="tab {{tab === 'SEEK' ? 'is-active' : ''}}"
-      data-tab="SEEK"
-      bindtap="onTabChange"
-    >
-      找团队
-    </view>
-  </view>
-
   <view class="filter-bar" wx:if="{{hasFilter}}">
     <view class="filter-chip" wx:if="{{filterCourseName}}">{{filterCourseName}}</view>
     <view class="filter-chip" wx:if="{{filterSkill}}">{{filterSkill}}</view>
@@ -49,55 +37,64 @@
     <view class="filter-clear" bindtap="onResetFilters">清空</view>
   </view>
 
-  <view class="list">
-    <block wx:if="{{loading && posts.length === 0}}">
+  <block wx:if="{{loading}}">
+    <view class="section-head">
+      <view class="section-head__bar"></view>
+      <view class="section-head__title">正在招募的团队</view>
+    </view>
+    <view class="list">
       <view class="skeleton" wx:for="{{skeletons}}" wx:key="*this">
         <view class="skeleton__line skeleton__line--short"></view>
         <view class="skeleton__line skeleton__line--title"></view>
         <view class="skeleton__line"></view>
         <view class="skeleton__line skeleton__line--short"></view>
       </view>
-    </block>
+    </view>
+  </block>
 
-    <block wx:elif="{{error}}">
-      <view class="empty">
-        <view class="empty__icon">!</view>
-        <view class="empty__title">加载失败</view>
-        <view>{{error}}</view>
-        <view class="btn btn--ghost btn--small retry" bindtap="onRetry">重试</view>
-      </view>
-    </block>
+  <block wx:elif="{{error}}">
+    <view class="empty">
+      <view class="empty__icon">!</view>
+      <view class="empty__title">加载失败</view>
+      <view>{{error}}</view>
+      <view class="btn btn--ghost btn--small retry" bindtap="onRetry">重试</view>
+    </view>
+  </block>
 
-    <block wx:elif="{{posts.length === 0}}">
-      <view class="empty">
-        <view class="empty__icon">○</view>
-        <view class="empty__title">还没有合适的帖子</view>
-        <view>换个关键词或清空筛选试试</view>
-        <view class="btn btn--primary btn--small retry" bindtap="onCreateTap">发布一条</view>
-      </view>
-    </block>
+  <block wx:else>
+    <view class="section-head">
+      <view class="section-head__bar"></view>
+      <view class="section-head__title">正在招募的团队</view>
+      <view class="section-head__count">{{teamTotal}}</view>
+    </view>
 
-    <block wx:else>
+    <view class="list" wx:if="{{teamPosts.length}}">
       <view
         class="card post-card"
-        wx:for="{{posts}}"
+        wx:for="{{teamPosts}}"
         wx:key="id"
         data-id="{{item.id}}"
         data-type="{{item.type}}"
         bindtap="onPostTap"
       >
         <view class="card__top">
-          <view class="course-badge">{{item.courseName}}</view>
+          <view class="type-badge">课程组队</view>
           <view class="status status--{{item.statusClass}}">{{item.statusText}}</view>
         </view>
 
         <view class="card__title">{{item.title}}</view>
 
         <view class="card__meta">
-          <text>{{item.authorName}}</text>
+          <text>{{item.courseName}}</text>
           <text class="dot">·</text>
+          <text>{{item.authorMeta}}</text>
+          <text class="match-pill">匹配 {{item.matchScore}}</text>
+        </view>
+
+        <view class="card__meta card__meta--soft">
           <text>{{item.capacityText}}</text>
-          <text class="match-pill" wx:if="{{!item.isSeek}}">匹配 {{item.matchScore}}</text>
+          <text class="dot">·</text>
+          <text>{{item.timeText}}</text>
         </view>
 
         <view class="card__tags">
@@ -105,20 +102,84 @@
         </view>
 
         <view class="card__bottom">
-          <text class="muted small">{{item.timeText}}</text>
-          <text class="deadline small">{{item.deadlineText}}</text>
-        </view>
-
-        <view class="card__extra" wx:if="{{item.isSeek}}">
-          <text class="muted small">{{item.inviteText}}</text>
+          <text class="muted small">{{item.deadlineText}}</text>
+          <view
+            class="card__view"
+            data-id="{{item.id}}"
+            data-type="{{item.type}}"
+            catchtap="onPostTap"
+          >
+            查看
+          </view>
         </view>
       </view>
+    </view>
+    <view class="empty empty--small" wx:else>暂时没有正在招募的团队</view>
 
-      <view class="load-more">{{loadMoreText}}</view>
-    </block>
+    <view class="section-head">
+      <view class="section-head__bar section-head__bar--green"></view>
+      <view class="section-head__title">正在找队的个人</view>
+      <view class="section-head__count">{{seekTotal}}</view>
+    </view>
+
+    <view class="list" wx:if="{{seekPosts.length}}">
+      <view
+        class="card post-card"
+        wx:for="{{seekPosts}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        data-type="{{item.type}}"
+        bindtap="onPostTap"
+      >
+        <view class="card__top">
+          <view class="type-badge type-badge--seek">求组</view>
+          <view class="status status--{{item.statusClass}}">{{item.statusText}}</view>
+        </view>
+
+        <view class="card__title">{{item.title}}</view>
+
+        <view class="card__meta">
+          <text>{{item.courseName}}</text>
+          <text class="dot">·</text>
+          <text>{{item.authorMeta}}</text>
+          <text class="match-pill match-pill--seek">{{item.capacityText}}</text>
+        </view>
+
+        <view class="card__meta card__meta--soft">
+          <text>{{item.timeText}}</text>
+          <text class="dot">·</text>
+          <text>{{item.inviteText}}</text>
+        </view>
+
+        <view class="card__tags">
+          <text class="tag tag--seek" wx:for="{{item.skills}}" wx:for-item="skill" wx:key="*this">{{skill}}</text>
+        </view>
+
+        <view class="card__bottom">
+          <text class="muted small">{{item.deadlineText}}</text>
+          <view
+            class="card__view"
+            data-id="{{item.id}}"
+            data-type="{{item.type}}"
+            catchtap="onPostTap"
+          >
+            查看
+          </view>
+        </view>
+      </view>
+    </view>
+    <view class="empty empty--small" wx:else>暂时没有正在找队的同学</view>
+
+    <view class="home__tip" wx:if="{{!teamPosts.length && !seekPosts.length}}">
+      <view class="muted small">没有找到合适的帖子？换个关键词，或者自己发一条。</view>
+      <view class="btn btn--primary btn--small home__tip-btn" bindtap="onCreateTap">发布第一条</view>
+    </view>
+  </block>
+
+  <view class="fab" bindtap="onCreateTap">
+    <text class="fab__plus">＋</text>
+    <text>发布</text>
   </view>
-
-  <view class="fab" bindtap="onCreateTap">＋</view>
 
   <view class="mask" wx:if="{{showFilter}}" bindtap="onCloseFilter"></view>
   <view class="sheet" wx:if="{{showFilter}}" catchtap="noop">

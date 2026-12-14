@@ -27,5 +27,10 @@ module.exports = {
     latency: 220
   },
 
+  // 微信订阅消息模板（在公众平台申请后填；留空则只走站内消息）
+  subscribeTemplateIds: {
+    applicationResult: ''
+  },
+
   version: '0.1.0'
 };

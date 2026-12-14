@@ -214,6 +214,11 @@ function applyToTeam(teamPostId, payload) {
   });
 }
 
+function polishIntro(text) {
+  if (config.mode === 'mock') return mock.polishIntro(text);
+  return request('/ai/polish', { method: 'POST', data: { text: text } });
+}
+
 module.exports = {
   getToken: getToken,
   getRefreshToken: getRefreshToken,
@@ -228,5 +233,6 @@ module.exports = {
   getSeekPost: getSeekPost,
   createTeamPost: createTeamPost,
   createSeekPost: createSeekPost,
-  applyToTeam: applyToTeam
+  applyToTeam: applyToTeam,
+  polishIntro: polishIntro
 };

@@ -429,7 +429,7 @@ function listTeamPosts(params) {
   const keyword = String(query.keyword || '').trim().toLowerCase();
 
   let list = teamPosts.filter(function (post) {
-    if (post.status === 'CLOSED' || post.status === 'EXPIRED') return false;
+    if (post.status !== 'RECRUITING') return false;
     if (keyword && textOf(post).indexOf(keyword) < 0) return false;
     if (query.courseId && post.courseId !== Number(query.courseId)) return false;
     if (query.skill && (post.skills || []).indexOf(query.skill) < 0) return false;
@@ -493,7 +493,7 @@ function listSeekPosts(params) {
   const keyword = String(query.keyword || '').trim().toLowerCase();
 
   let list = seekPosts.filter(function (post) {
-    if (post.status === 'CLOSED' || post.status === 'EXPIRED') return false;
+    if (post.status !== 'ACTIVE') return false;
     if (keyword && textOf(post).indexOf(keyword) < 0) return false;
     if (query.courseId && post.targetCourseId !== Number(query.courseId)) {
       return false;
@@ -677,6 +677,22 @@ function getMe() {
   });
 }
 
+function polishIntro(text) {
+  const base = String(text || '')
+    .trim()
+    .replace(/[。.!！]$/, '');
+  const suggestion =
+    base +
+    '。希望能加入一支认真做课设的队伍，我可以负责前端页面和联调，时间可以配合团队安排。';
+  return delay().then(function () {
+    return {
+      suggestion: suggestion,
+      status: 'READY',
+      source: 'MOCK'
+    };
+  });
+}
+
 module.exports = {
   courses: courses,
   currentUser: currentUser,
@@ -689,5 +705,6 @@ module.exports = {
   createSeekPost: createSeekPost,
   applyToTeam: applyToTeam,
   login: login,
-  getMe: getMe
+  getMe: getMe,
+  polishIntro: polishIntro
 };

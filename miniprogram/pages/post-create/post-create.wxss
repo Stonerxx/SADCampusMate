@@ -59,6 +59,73 @@
   font-weight: 600;
 }
 
+.field__label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+
+.field__label-row .field__label {
+  margin-bottom: 0;
+}
+
+.ai-btn {
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: #eef4ff;
+  color: #2f6fed;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.ai-card {
+  margin-top: 16rpx;
+  padding: 20rpx;
+  border-radius: 18rpx;
+  background: #f8faff;
+  border: 2rpx solid #dce7ff;
+}
+
+.ai-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ai-card__title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #2f6fed;
+}
+
+.ai-card__tag {
+  padding: 4rpx 12rpx;
+  border-radius: 999rpx;
+  background: #fff;
+  color: #8a94a6;
+  font-size: 20rpx;
+}
+
+.ai-card__text {
+  margin-top: 12rpx;
+  padding: 18rpx;
+  border-radius: 14rpx;
+  background: #fff;
+  color: #3d4a61;
+  font-size: 25rpx;
+  line-height: 1.7;
+}
+
+.ai-card__actions {
+  display: flex;
+  margin-top: 14rpx;
+}
+
+.ai-card__actions .btn {
+  margin-right: 14rpx;
+}
+
 .required {
   color: #f04438;
 }

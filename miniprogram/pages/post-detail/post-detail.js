@@ -1,6 +1,7 @@
 const api = require('../../services/api');
 const auth = require('../../services/auth');
 const fmt = require('../../utils/format');
+const config = require('../../config/env');
 
 Page({
   data: {
@@ -9,6 +10,7 @@ Page({
     post: null,
     loading: true,
     error: '',
+    showSubscribe: false,
     showApply: false,
     applyReason: '',
     applyRole: '',
@@ -135,6 +137,32 @@ Page({
       });
       return;
     }
+    this.setData({ showSubscribe: true });
+  },
+
+  onSubscribeAllow() {
+    this.setData({ showSubscribe: false });
+    const templateId =
+      config.subscribeTemplateIds &&
+      config.subscribeTemplateIds.applicationResult;
+    if (config.mode !== 'mock' && templateId && wx.requestSubscribeMessage) {
+      wx.requestSubscribeMessage({
+        tmplIds: [templateId],
+        complete: () => {
+          this.openApply();
+        }
+      });
+    } else {
+      this.openApply();
+    }
+  },
+
+  onSubscribeCancel() {
+    this.setData({ showSubscribe: false });
+    this.openApply();
+  },
+
+  openApply() {
     this.setData({ showApply: true });
   },
 

@@ -57,6 +57,9 @@ Page({
     maxDate: '',
     expiresText: '',
     acceptInvitation: true,
+    polishSuggestion: '',
+    showPolish: false,
+    polishing: false,
     submitText: '发布招募帖',
     submitting: false
   },
@@ -92,6 +95,7 @@ Page({
     const type = e.currentTarget.dataset.type;
     this.setData({
       type: type,
+      showPolish: type === 'SEEK' ? this.data.showPolish : false,
       submitText: type === 'TEAM' ? '发布招募帖' : '发布求组帖'
     });
   },
@@ -101,6 +105,9 @@ Page({
     const value = e.detail.value;
     const patch = {};
     patch['form.' + field] = value;
+    if (field === 'intro') {
+      patch.showPolish = false;
+    }
     this.setData(patch);
   },
 
@@ -189,6 +196,47 @@ Page({
 
   onAcceptChange(e) {
     this.setData({ acceptInvitation: e.detail.value });
+  },
+
+  onPolishTap() {
+    if (this.data.type !== 'SEEK') return;
+    const intro = this.data.form.intro.trim();
+    if (intro.length < 10) {
+      wx.showToast({ title: '先写至少 10 个字的自我介绍', icon: 'none' });
+      return;
+    }
+    if (this.data.polishing) return;
+
+    this.setData({ polishing: true });
+    api
+      .polishIntro(intro)
+      .then((res) => {
+        this.setData({
+          polishing: false,
+          polishSuggestion: (res && res.suggestion) || '',
+          showPolish: !!(res && res.suggestion)
+        });
+      })
+      .catch(() => {
+        this.setData({ polishing: false });
+        wx.showToast({
+          title: 'AI 润色暂不可用，可直接发布',
+          icon: 'none'
+        });
+      });
+  },
+
+  onApplyPolish() {
+    if (!this.data.polishSuggestion) return;
+    this.setData({
+      'form.intro': this.data.polishSuggestion,
+      showPolish: false
+    });
+    wx.showToast({ title: '已应用建议', icon: 'success' });
+  },
+
+  onIgnorePolish() {
+    this.setData({ showPolish: false });
   },
 
   validate() {

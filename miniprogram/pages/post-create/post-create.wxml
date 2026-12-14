@@ -60,7 +60,10 @@
     </view>
 
     <view class="field" wx:else>
-      <view class="field__label">自我介绍 <text class="required">*</text></view>
+      <view class="field__label-row">
+        <view class="field__label">自我介绍 <text class="required">*</text></view>
+        <view class="ai-btn" bindtap="onPolishTap">{{polishing ? '润色中…' : 'AI 润色'}}</view>
+      </view>
       <textarea
         class="textarea"
         placeholder="你的技能、做过什么、想找什么样的队伍"
@@ -69,6 +72,19 @@
         data-field="intro"
         bindinput="onFieldInput"
       ></textarea>
+
+      <view class="ai-card" wx:if="{{showPolish}}">
+        <view class="ai-card__head">
+          <text class="ai-card__title">AI 润色建议</text>
+          <text class="ai-card__tag">仅供参考</text>
+        </view>
+        <view class="ai-card__text">{{polishSuggestion}}</view>
+        <view class="ai-card__actions">
+          <view class="btn btn--primary btn--small" bindtap="onApplyPolish">应用</view>
+          <view class="btn btn--ghost btn--small" bindtap="onIgnorePolish">忽略</view>
+        </view>
+        <view class="field__hint">建议由 AI 生成，发布权在你（AI-AUT）</view>
+      </view>
     </view>
   </view>
 

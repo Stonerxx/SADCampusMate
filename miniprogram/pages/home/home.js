@@ -29,16 +29,13 @@ const SKILL_OPTIONS = [
 
 Page({
   data: {
-    tab: 'TEAM',
     keyword: '',
-    posts: [],
+    teamPosts: [],
+    seekPosts: [],
+    teamTotal: 0,
+    seekTotal: 0,
     skeletons: [1, 2, 3],
-    loadMoreText: '',
-    page: 1,
-    size: 10,
-    hasNext: false,
-    loading: false,
-    loadingMore: false,
+    loading: true,
     error: '',
     showFilter: false,
     courses: [],
@@ -59,7 +56,7 @@ Page({
   onLoad() {
     this.loadUser();
     this.loadCourses();
-    this.loadPosts(true);
+    this.loadFeed();
   },
 
   onShow() {
@@ -98,9 +95,7 @@ Page({
           )
         });
       })
-      .catch(() => {
-        // 课程加载失败不阻塞首页
-      });
+      .catch(() => {});
   },
 
   decorate(post) {
@@ -109,6 +104,8 @@ Page({
     return Object.assign({}, post, {
       courseName: fmt.courseText(post.course),
       authorName: author.nickname || '同学',
+      authorMeta:
+        (author.grade || '年级待补') + ' · ' + (author.major || '专业待补'),
       authorInitial: fmt.avatarText(author.nickname),
       skillsText: fmt.skillText(post.skills),
       timeText: fmt.timeSlotText(post.timeSlots, 2),
@@ -130,45 +127,36 @@ Page({
     });
   },
 
-  loadPosts(reset) {
-    if (!reset && (this.data.loading || this.data.loadingMore)) return;
-
+  loadFeed() {
     const seq = (this._seq || 0) + 1;
     this._seq = seq;
 
-    const page = reset ? 1 : this.data.page + 1;
     const params = {
       keyword: this.data.keyword.trim(),
       courseId: this.data.filterCourseId || undefined,
       skill: this.data.filterSkill || undefined,
       timeSlot: this.data.filterTime || undefined,
-      page: page,
-      size: this.data.size
+      page: 1,
+      size: 20
     };
 
-    this.setData(
-      reset
-        ? { loading: true, loadingMore: false, error: '', loadMoreText: '' }
-        : { loadingMore: true, error: '', loadMoreText: '加载中…' }
-    );
+    this.setData({ loading: true, error: '' });
 
-    const loader =
-      this.data.tab === 'TEAM' ? api.listTeamPosts : api.listSeekPosts;
-
-    loader(params)
-      .then((res) => {
+    Promise.all([api.listTeamPosts(params), api.listSeekPosts(params)])
+      .then((results) => {
         if (seq !== this._seq) return;
-        const type = this.data.tab === 'TEAM' ? 'TEAM' : 'SEEK';
-        const items = ((res && res.items) || []).map((p) =>
-          this.decorate(Object.assign({ type: type }, p))
-        );
+        const teamRes = results[0] || {};
+        const seekRes = results[1] || {};
         this.setData({
-          posts: reset ? items : this.data.posts.concat(items),
-          page: (res && res.page) || page,
-          hasNext: !!(res && res.hasNext),
-          loading: false,
-          loadingMore: false,
-          loadMoreText: res && res.hasNext ? '上拉加载更多' : '没有更多了'
+          teamPosts: (teamRes.items || []).map((p) =>
+            this.decorate(Object.assign({ type: 'TEAM' }, p))
+          ),
+          seekPosts: (seekRes.items || []).map((p) =>
+            this.decorate(Object.assign({ type: 'SEEK' }, p))
+          ),
+          teamTotal: teamRes.total || 0,
+          seekTotal: seekRes.total || 0,
+          loading: false
         });
         wx.stopPullDownRefresh();
       })
@@ -176,8 +164,6 @@ Page({
         if (seq !== this._seq) return;
         this.setData({
           loading: false,
-          loadingMore: false,
-          loadMoreText: '',
           error: (err && err.message) || '加载失败，请稍后重试'
         });
         wx.stopPullDownRefresh();
@@ -189,20 +175,13 @@ Page({
     this.setData({ keyword: keyword });
     clearTimeout(this._searchTimer);
     this._searchTimer = setTimeout(() => {
-      this.loadPosts(true);
+      this.loadFeed();
     }, 350);
   },
 
   onSearchConfirm() {
     clearTimeout(this._searchTimer);
-    this.loadPosts(true);
-  },
-
-  onTabChange(e) {
-    const tab = e.currentTarget.dataset.tab;
-    if (tab === this.data.tab) return;
-    this.setData({ tab: tab, posts: [], page: 1, hasNext: false });
-    this.loadPosts(true);
+    this.loadFeed();
   },
 
   onToggleFilter() {
@@ -256,7 +235,7 @@ Page({
   onApplyFilter() {
     this.refreshFilterFlag();
     this.setData({ showFilter: false });
-    this.loadPosts(true);
+    this.loadFeed();
   },
 
   onResetFilters() {
@@ -270,7 +249,7 @@ Page({
       hasFilter: false,
       showFilter: false
     });
-    this.loadPosts(true);
+    this.loadFeed();
   },
 
   onPostTap(e) {
@@ -291,17 +270,11 @@ Page({
   },
 
   onPullDownRefresh() {
-    this.loadPosts(true);
+    this.loadFeed();
   },
 
   onRetry() {
-    this.loadPosts(true);
-  },
-
-  onReachBottom() {
-    if (this.data.hasNext && !this.data.loadingMore) {
-      this.loadPosts(false);
-    }
+    this.loadFeed();
   },
 
   onShareAppMessage() {

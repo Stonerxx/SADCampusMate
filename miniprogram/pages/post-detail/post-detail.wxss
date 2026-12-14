@@ -257,6 +257,56 @@
   z-index: 30;
 }
 
+.subscribe-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 620rpx;
+  transform: translate(-50%, -50%);
+  padding: 36rpx 32rpx 32rpx;
+  background: #fff;
+  border-radius: 32rpx;
+  text-align: center;
+  z-index: 32;
+}
+
+.subscribe-card__icon {
+  font-size: 72rpx;
+  line-height: 1;
+}
+
+.subscribe-card__title {
+  margin-top: 18rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.subscribe-card__text {
+  margin-top: 12rpx;
+  color: #536079;
+  font-size: 25rpx;
+  line-height: 1.7;
+}
+
+.subscribe-card__hint {
+  margin-top: 10rpx;
+  color: #a6afbf;
+  font-size: 22rpx;
+}
+
+.subscribe-card__actions {
+  display: flex;
+  margin-top: 28rpx;
+}
+
+.subscribe-btn {
+  flex: 1;
+}
+
+.subscribe-btn + .subscribe-btn {
+  margin-left: 18rpx;
+}
+
 .apply-sheet {
   position: fixed;
   left: 0;
