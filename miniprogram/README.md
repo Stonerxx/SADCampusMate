@@ -69,6 +69,7 @@ mvn spring-boot:run
 miniprogram/
 ├─ app.js / app.json / app.wxss
 ├─ config/env.js          # mock/local/cloud 切换
+├─ assets/tabbar/         # tabBar 图标
 ├─ services/
 │  ├─ api.js              # 登录、课程、帖子、申请
 │  ├─ auth.js             # 登录态
