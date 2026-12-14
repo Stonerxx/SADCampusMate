@@ -1,0 +1,20 @@
+# 本地 MySQL 8（给装了 Docker 的同学用；没装 Docker 的直接用本机 MySQL + scripts/setup-db.sql）
+# 用法：docker compose up -d mysql
+# 账号与 scripts/setup-db.sql 保持一致：campusmate / campusmate123，库名 campusmate
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: campusmate-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: campusmate
+      MYSQL_USER: campusmate
+      MYSQL_PASSWORD: campusmate123
+    ports:
+      - "3306:3306"
+    volumes:
+      - campusmate-mysql-data:/var/lib/mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
+
+volumes:
+  campusmate-mysql-data:
