@@ -61,6 +61,10 @@ Page({
 
   onShow() {
     const app = getApp();
+    if (app.globalData.feedDirty) {
+      app.globalData.feedDirty = false;
+      this.loadFeed();
+    }
     if (app.globalData.user && !this.data.user) {
       this.setData({
         user: app.globalData.user,

@@ -4,6 +4,7 @@ const auth = require('./services/auth');
 App({
   globalData: {
     user: null,
+    feedDirty: false,
     config
   },
 

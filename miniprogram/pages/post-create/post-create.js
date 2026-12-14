@@ -314,6 +314,10 @@ Page({
 
     task
       .then(() => {
+        const app = getApp();
+        if (app && app.globalData) {
+          app.globalData.feedDirty = true;
+        }
         this.setData({ submitting: false });
         wx.showToast({
           title: this.data.type === 'TEAM' ? '招募帖已发布' : '求组帖已发布',
