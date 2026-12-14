@@ -8,9 +8,18 @@
 1. 微信开发者工具 → 导入项目 → 选择仓库根目录 `SADCampusMate/`（不是 `miniprogram/`）。
 2. `project.config.json` 已设置 `miniprogramRoot: "miniprogram/"`。
 3. AppID：
-   - 先用 `touristappid` 游客模式看页面；
-   - 要用真实登录/云托管，把 `project.config.json` 的 `appid` 换成你们的小程序 AppID。
+   - 仓库里的 `project.config.json` 保持 `touristappid` 占位；
+   - 本地导入时可以点“测试号”，DevTools 会自动填一个测试 AppID；
+   - 要用真实登录/云托管/订阅消息，再换成团队注册的小程序 AppID。
 4. 右上角「详情 → 本地设置」勾选 **不校验合法域名**（本地联调 `http://localhost:8080` 需要）。
+
+### 关于测试号 AppID
+
+- 测试号是微信分配给**个人微信号**的，每个开发者可以有自己的；不是整个项目固定，也不会每次进入都换。
+- 它适合本地页面/接口调试；云托管、订阅消息、上传审核等以正式 AppID 为准。
+- DevTools 会把你的测试号写进 `project.config.json`；这是**本地改动，不要提交**。
+  建议 `git status` 看到 `project.config.json` 变红时，不要 `git add .` 把它带进 PR。
+- 团队要统一联调时，注册一个正式小程序 AppID，再一起替换。
 
 ## 2. 运行模式
 
