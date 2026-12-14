@@ -3,7 +3,7 @@
 }
 
 .hero {
-  padding: calc(28rpx + env(safe-area-inset-top)) 32rpx 36rpx;
+  padding: 28rpx 32rpx 36rpx;
   background: linear-gradient(135deg, #2f6fed 0%, #5b8def 100%);
   border-radius: 0 0 36rpx 36rpx;
   color: #fff;
