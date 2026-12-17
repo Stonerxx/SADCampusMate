@@ -128,6 +128,12 @@
 
 > `report`（举报）、`admin/stats`、`admin/audit-logs` 首版不排期；如果要保留举报，见 D13，需要补 FR/UC 与接口。
 
+### 2.7 实现增量（2026-12-17，向后兼容）
+
+- 帖子列表接口同时接受 `q` 与 `keyword`（前端 Mock 历史参数名，服务端兼容）。
+- `GET /seek-posts` 新增可选 `status` 参数（默认 `ACTIVE`，与 `/team-posts` 对齐）。
+- `POST /seek-posts/{id}/republish` 用 query 参数 `validityDays`（7/15/30）重设有效期。
+
 ---
 
 ## 3. 关键请求/响应示例
