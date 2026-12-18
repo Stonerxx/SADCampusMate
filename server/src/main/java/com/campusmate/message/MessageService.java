@@ -12,6 +12,8 @@ import com.campusmate.message.entity.Message;
 import com.campusmate.message.enums.MessageType;
 import com.campusmate.message.enums.PushStatus;
 import com.campusmate.message.mapper.MessageMapper;
+import com.campusmate.notify.NotificationPushService;
+import com.campusmate.notify.TemplateCode;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -20,17 +22,19 @@ import java.util.Map;
 /**
  * 站内消息（UC-19 兜底通道，BR-18 所有事件必须落库）。
  * - create 在业务事务内被调用，本类自身不开事务；
- * - 订阅消息模板 ID 在订阅切片接入配置；未配置时 push_status=SKIPPED（03 §7.2）；
+ * - 订阅消息：可推送类型落 PENDING，业务事务提交后由 NotificationPushService 推送（SENT/FAILED/SKIPPED）；
  * - 标题/内容不含手机号/QQ/openid（BR-19，调用方负责内容）。
  */
 @Service
 public class MessageService {
 
     private final MessageMapper messageMapper;
+    private final NotificationPushService notificationPush;
     private final JsonUtil json;
 
-    public MessageService(MessageMapper messageMapper, JsonUtil json) {
+    public MessageService(MessageMapper messageMapper, NotificationPushService notificationPush, JsonUtil json) {
         this.messageMapper = messageMapper;
+        this.notificationPush = notificationPush;
         this.json = json;
     }
 
@@ -42,9 +46,16 @@ public class MessageService {
         message.setContent(truncate(content, 500));
         message.setPayload(payload == null || payload.isEmpty() ? null : json.write(payload));
         message.setIsRead(false);
-        message.setPushStatus(PushStatus.SKIPPED); // 模板未配置，只落站内消息
         message.setPushAttempts(0);
+        if (TemplateCode.of(type) == null) {
+            message.setPushStatus(PushStatus.SKIPPED); // SYSTEM 等不推送
+        } else {
+            message.setPushStatus(PushStatus.PENDING); // 业务事务提交后推送（03 §7.2）
+        }
         messageMapper.insert(message);
+        if (message.getPushStatus() == PushStatus.PENDING) {
+            notificationPush.afterCommit(message);
+        }
     }
 
     public PageResult<MessageDTO> list(long userId, boolean unreadOnly, long pageNo, long size) {

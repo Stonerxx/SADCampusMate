@@ -10,6 +10,8 @@ import com.campusmate.common.security.ContentSafetyService;
 import com.campusmate.common.util.JsonUtil;
 import com.campusmate.course.entity.Course;
 import com.campusmate.course.mapper.CourseMapper;
+import com.campusmate.message.MessageService;
+import com.campusmate.message.enums.MessageType;
 import com.campusmate.post.dto.CreateSeekPostRequest;
 import com.campusmate.post.dto.MatchDTO;
 import com.campusmate.post.dto.PatchSeekPostRequest;
@@ -61,13 +63,14 @@ public class SeekPostService {
     private final UserMapper userMapper;
     private final PostAssembler assembler;
     private final MatchService matchService;
+    private final MessageService messageService;
     private final ContentSafetyService contentSafety;
     private final JsonUtil json;
 
     public SeekPostService(SeekPostMapper seekPostMapper, TeamPostMapper teamPostMapper,
                            PostSkillMapper postSkillMapper, CourseMapper courseMapper,
                            UserMapper userMapper, PostAssembler assembler, MatchService matchService,
-                           ContentSafetyService contentSafety, JsonUtil json) {
+                           MessageService messageService, ContentSafetyService contentSafety, JsonUtil json) {
         this.seekPostMapper = seekPostMapper;
         this.teamPostMapper = teamPostMapper;
         this.postSkillMapper = postSkillMapper;
@@ -75,6 +78,7 @@ public class SeekPostService {
         this.userMapper = userMapper;
         this.assembler = assembler;
         this.matchService = matchService;
+        this.messageService = messageService;
         this.contentSafety = contentSafety;
         this.json = json;
     }
@@ -385,6 +389,64 @@ public class SeekPostService {
         return match(teamPost, seekPost, skills, slots).score();
     }
 
+    // ============================== 定时任务（内部，X-JOB-TOKEN） ==============================
+
+    /**
+     * 过期流转（幂等，03 §2.6 /internal/jobs/expire-posts）：
+     * ACTIVE/PAUSED 且已过有效期 → EXPIRED 并通知作者。
+     * 求组帖过期不失效已发邀请——被邀请人仍可处理（02-state-machines.md §3.1）。
+     */
+    @Transactional
+    public int expireOverdue(LocalDateTime now) {
+        List<SeekPost> overdue = seekPostMapper.selectList(new LambdaQueryWrapper<SeekPost>()
+                .in(SeekPost::getStatus, SeekPostStatus.ACTIVE, SeekPostStatus.PAUSED)
+                .lt(SeekPost::getExpiresAt, now));
+        int count = 0;
+        for (SeekPost post : overdue) {
+            int rows = seekPostMapper.update(null, new LambdaUpdateWrapper<SeekPost>()
+                    .eq(SeekPost::getId, post.getId())
+                    .in(SeekPost::getStatus, SeekPostStatus.ACTIVE, SeekPostStatus.PAUSED)
+                    .set(SeekPost::getStatus, SeekPostStatus.EXPIRED)
+                    .set(SeekPost::getUpdatedAt, now));
+            if (rows == 0) {
+                continue;
+            }
+            messageService.create(post.getAuthorId(), MessageType.POST_EXPIRED,
+                    "求组帖已过期", "《" + post.getTitle() + "》已过有效期，如有需要可重新发布",
+                    Map.of("seekPostId", post.getId()));
+            count++;
+        }
+        if (count > 0) {
+            log.info("过期求组帖流转 {} 条", count);
+        }
+        return count;
+    }
+
+    /** 到期提醒（幂等）：24 小时内到期且未提醒 → POST_EXPIRING 消息 + 打标。 */
+    @Transactional
+    public int remindExpiring(LocalDateTime now) {
+        List<SeekPost> expiring = seekPostMapper.selectList(new LambdaQueryWrapper<SeekPost>()
+                .in(SeekPost::getStatus, SeekPostStatus.ACTIVE, SeekPostStatus.PAUSED)
+                .isNull(SeekPost::getExpiryRemindedAt)
+                .gt(SeekPost::getExpiresAt, now)
+                .le(SeekPost::getExpiresAt, now.plusDays(1)));
+        int count = 0;
+        for (SeekPost post : expiring) {
+            int rows = seekPostMapper.update(null, new LambdaUpdateWrapper<SeekPost>()
+                    .eq(SeekPost::getId, post.getId())
+                    .isNull(SeekPost::getExpiryRemindedAt)
+                    .set(SeekPost::getExpiryRemindedAt, now));
+            if (rows == 0) {
+                continue;
+            }
+            messageService.create(post.getAuthorId(), MessageType.POST_EXPIRING,
+                    "求组帖即将过期", "《" + post.getTitle() + "》将于 24 小时内过期，如需继续找队伍请提前续期",
+                    Map.of("seekPostId", post.getId()));
+            count++;
+        }
+        return count;
+    }
+
     // ============================== 内部工具 ==============================
 
     SeekPost requirePost(long id) {
@@ -399,6 +461,11 @@ public class SeekPostService {
         if (!post.getAuthorId().equals(userId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "只有作者可以执行此操作");
         }
+    }
+
+    /** AI 润色前置校验：帖子存在且为作者（供 AIService 复用，03 §2.4）。 */
+    public void requireAuthor(long postId, long userId) {
+        requireAuthor(requirePost(postId), userId);
     }
 
     private int transition(long id, SeekPostStatus from, SeekPostStatus to) {

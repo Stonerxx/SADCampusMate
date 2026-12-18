@@ -1,6 +1,5 @@
-# 本地开发配置模板：复制为 application-local.yml（已 gitignore，不会入库）再按需修改。
+# 本地开发配置（此文件已 gitignore，不会入库；模板见 application-local.yml.example）
 # 前置：本地 MySQL 8 已运行，且执行过 scripts/setup-db.sql（建库 campusmate + 用户 campusmate）。
-# 团队里用 Docker 的同学可改连 docker-compose.yml 起的 MySQL（账号同样是 campusmate/campusmate123）。
 
 spring:
   datasource:
@@ -24,6 +23,13 @@ app:
   admin-openids: ""
   wechat:
     mock: true
+    # 本地冒烟用占位模板 ID（mock 模式不访问网络，仅走通 SENT/计数链路）
+    templates:
+      T1: demo-template-t1
+      T2: demo-template-t2
+      T3: demo-template-t3
+      T4: demo-template-t4
+      T5: demo-template-t5
   content-security:
     fail-open: true
     mode: mock

@@ -1,5 +1,8 @@
 package com.campusmate.post;
 
+import com.campusmate.ai.AiService;
+import com.campusmate.ai.dto.PolishRequest;
+import com.campusmate.ai.dto.PolishResponse;
 import com.campusmate.auth.security.SecurityUtil;
 import com.campusmate.common.api.ApiResponse;
 import com.campusmate.common.api.PageResult;
@@ -22,16 +25,18 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 个人求组帖（03-api-permissions-events.md §2.4）。
- * 注意：/polish（AI 润色）在 AI 切片实现，本控制器暂不暴露。
+ * /polish（AI 润色）见 AIService：仅作者，建议不写入（AI-AUT）。
  */
 @RestController
 @RequestMapping("/api/v1/seek-posts")
 public class SeekPostController {
 
     private final SeekPostService seekPostService;
+    private final AiService aiService;
 
-    public SeekPostController(SeekPostService seekPostService) {
+    public SeekPostController(SeekPostService seekPostService, AiService aiService) {
         this.seekPostService = seekPostService;
+        this.aiService = aiService;
     }
 
     @GetMapping
@@ -96,5 +101,11 @@ public class SeekPostController {
     public ApiResponse<SeekPostDetailDTO> republish(@PathVariable long id,
                                                     @RequestParam @Min(1) @Max(30) int validityDays) {
         return ApiResponse.ok(seekPostService.republish(SecurityUtil.currentUserId(), id, validityDays));
+    }
+
+    @PostMapping("/{id}/polish")
+    public ApiResponse<PolishResponse> polish(@PathVariable long id,
+                                              @Valid @RequestBody PolishRequest req) {
+        return ApiResponse.ok(aiService.polishSeekPost(SecurityUtil.currentUserId(), id, req));
     }
 }

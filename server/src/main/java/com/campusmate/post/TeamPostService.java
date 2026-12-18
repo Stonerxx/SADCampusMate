@@ -511,6 +511,77 @@ public class TeamPostService {
         return new PageResult<>(items, pageNo, size, total, from + size < total);
     }
 
+    // ============================== 匹配（供 AI 推荐理由复用） ==============================
+
+    /**
+     * 登录用户对招募帖的匹配（03 §8.4）：带 seekPostId 按求组帖算，不带按个人资料简化匹配。
+     * 供 /ai/match-reason 与详情页同口径取 facts，保证「事实确定性、LLM 只转写」（AI-ACC-1）。
+     */
+    public MatchDTO viewerMatch(long viewerId, long teamPostId, Long seekPostId) {
+        TeamPost post = requirePost(teamPostId);
+        List<String> skills = assembler.postSkills(PostType.TEAM, teamPostId);
+        List<String> slots = json.readStringList(post.getTimeSlots());
+        return matchFor(viewerId, post, skills, slots, seekPostId);
+    }
+
+    // ============================== 定时任务（内部，X-JOB-TOKEN） ==============================
+
+    /**
+     * 过期流转（幂等，03 §2.6 /internal/jobs/expire-posts）：
+     * RECRUITING/PAUSED 且已过有效期 → EXPIRED；失效待处理申请/邀请并通知（BR-23）。
+     */
+    @Transactional
+    public int expireOverdue(LocalDateTime now) {
+        List<TeamPost> overdue = teamPostMapper.selectList(new LambdaQueryWrapper<TeamPost>()
+                .in(TeamPost::getStatus, TeamPostStatus.RECRUITING, TeamPostStatus.PAUSED)
+                .lt(TeamPost::getExpiresAt, now));
+        int count = 0;
+        for (TeamPost post : overdue) {
+            int rows = teamPostMapper.update(null, new LambdaUpdateWrapper<TeamPost>()
+                    .eq(TeamPost::getId, post.getId())
+                    .in(TeamPost::getStatus, TeamPostStatus.RECRUITING, TeamPostStatus.PAUSED)
+                    .set(TeamPost::getStatus, TeamPostStatus.EXPIRED)
+                    .set(TeamPost::getUpdatedAt, now));
+            if (rows == 0) {
+                continue; // 并发已处理，幂等
+            }
+            invalidateAllPending(post.getId(), "POST_EXPIRED");
+            messageService.create(post.getAuthorId(), MessageType.POST_EXPIRED,
+                    "招募帖已过期", "《" + post.getTitle() + "》已过有效期，已自动过期，可重新发布保留团队",
+                    Map.of("teamPostId", post.getId()));
+            count++;
+        }
+        if (count > 0) {
+            log.info("过期招募帖流转 {} 条", count);
+        }
+        return count;
+    }
+
+    /** 到期提醒（幂等）：24 小时内到期且未提醒 → POST_EXPIRING 消息 + 打标（expiry_reminded_at）。 */
+    @Transactional
+    public int remindExpiring(LocalDateTime now) {
+        List<TeamPost> expiring = teamPostMapper.selectList(new LambdaQueryWrapper<TeamPost>()
+                .in(TeamPost::getStatus, TeamPostStatus.RECRUITING, TeamPostStatus.PAUSED)
+                .isNull(TeamPost::getExpiryRemindedAt)
+                .gt(TeamPost::getExpiresAt, now)
+                .le(TeamPost::getExpiresAt, now.plusDays(1)));
+        int count = 0;
+        for (TeamPost post : expiring) {
+            int rows = teamPostMapper.update(null, new LambdaUpdateWrapper<TeamPost>()
+                    .eq(TeamPost::getId, post.getId())
+                    .isNull(TeamPost::getExpiryRemindedAt)
+                    .set(TeamPost::getExpiryRemindedAt, now));
+            if (rows == 0) {
+                continue;
+            }
+            messageService.create(post.getAuthorId(), MessageType.POST_EXPIRING,
+                    "招募帖即将过期", "《" + post.getTitle() + "》将于 24 小时内过期，如仍需招募请提前续期",
+                    Map.of("teamPostId", post.getId()));
+            count++;
+        }
+        return count;
+    }
+
     // ============================== 内部工具 ==============================
 
     TeamPost requirePost(long id) {
