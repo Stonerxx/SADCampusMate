@@ -14,6 +14,11 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      # 课程 CSV 导入上限（03 §2.2：≤2MB）
+      max-file-size: 2MB
+      max-request-size: 3MB
 
 server:
   port: ${SERVER_PORT:8080}
@@ -41,11 +46,35 @@ app:
   admin-openids: ${ADMIN_OPENIDS:}
   wechat:
     mock: ${WX_MOCK:false}
+    # 订阅消息推送（03 §7.2）：真实下发需要 appid/secret 与已申请的模板 ID；
+    # 模板 ID 为空 → push_status=SKIPPED，只落站内消息
+    app-id: ${WX_APPID:}
+    secret: ${WX_SECRET:}
+    templates:
+      T1: ${WX_TEMPLATE_T1:}
+      T2: ${WX_TEMPLATE_T2:}
+      T3: ${WX_TEMPLATE_T3:}
+      T4: ${WX_TEMPLATE_T4:}
+      T5: ${WX_TEMPLATE_T5:}
   content-security:
     # 演示期 fail-open（03-api-permissions-events.md §10 / D18）；上线前改 false
     fail-open: ${CONTENT_SECURITY_FAIL_OPEN:true}
     # mock=直接放行（本地）；wechat=走 msgSecCheck（待接入）
     mode: ${CONTENT_SECURITY_MODE:mock}
+  ai:
+    # mock=true：确定性本地输出（润色=清理稿，推荐理由=模板句式），不访问网络；完整走配额/缓存/计量链路
+    mock: ${AI_MOCK:true}
+    # OpenAI 兼容地址（DeepSeek 等）；key 为空时调用期降级（AI-LAT-3）
+    base-url: ${AI_BASE_URL:https://api.deepseek.com}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:deepseek-chat}
+    timeout: ${AI_TIMEOUT:3s}
+    # 每用户每日限额（03 §2.6，AI-LAT-2）
+    polish-daily-limit: ${AI_POLISH_DAILY_LIMIT:10}
+    match-reason-daily-limit: ${AI_MATCH_REASON_DAILY_LIMIT:30}
+  job:
+    # 内部定时任务令牌：云托管定时触发器带 X-JOB-TOKEN 头调用 /internal/jobs/*
+    token: ${JOB_TOKEN:dev-job-token-local}
 
 logging:
   pattern:

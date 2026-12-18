@@ -128,6 +128,43 @@
 
 > `report`（举报）、`admin/stats`、`admin/audit-logs` 首版不排期；如果要保留举报，见 D13，需要补 FR/UC 与接口。
 
+### 2.7 实现增量（2026-12-17，向后兼容）
+
+- 帖子列表接口同时接受 `q` 与 `keyword`（前端 Mock 历史参数名，服务端兼容）。
+- `GET /seek-posts` 新增可选 `status` 参数（默认 `ACTIVE`，与 `/team-posts` 对齐）。
+- `POST /seek-posts/{id}/republish` 用 query 参数 `validityDays`（7/15/30）重设有效期。
+
+### 2.8 实现增量（2026-12-18，AI 切片）
+
+- `POST /ai/polish`：请求 `{ text }`（≤500 字，仅用户草稿）；响应 `{ suggestion, source }`，`source ∈ LLM | MOCK`。建议不写入（AI-AUT）。
+- `POST /seek-posts/{id}/polish`：仅作者，请求/响应同上；帖子 id 只做归属校验。
+- `POST /ai/match-reason`：请求 `{ teamPostId, seekPostId? }`；响应 `{ reason, reasonSource }`，`reasonSource ∈ LLM | TEMPLATE`。与详情页同口径取 facts（`seekPostId` 必须本人，不传则按个人资料简化匹配）；无正向事实时直接模板，不调 LLM。
+- 配额（§9 一致）：POLISH 10 次/日/人、MATCH_REASON 30 次/日/人；`ai_usage` 按天计数 + `GET_LOCK` 命名锁防并发超发；超限 429 `RATE_LIMITED`。
+- 缓存：`ai_cache`，key=`sha256(scene+输入)`，TTL 24h；**缓存命中不计量、不占配额**（AI-LAT-2）。
+- 模式（`app.ai.mock`）：`true`（默认）完全离线——润色返回清理稿（`source=MOCK`）、推荐理由返回模板句式（`reasonSource=TEMPLATE`），仍完整走配额/缓存/计量链路，适合本地与演示；`false` 走 OpenAI 兼容 `chat/completions`（`AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`），超时 `AI_TIMEOUT`（默认 3s，AI-LAT-1）。
+- 降级（AI-LAT-3）：推荐理由 LLM 失败 → 模板文案（`TEMPLATE`）；润色无模板可降 → 503 `LLM_UNAVAILABLE`。
+- 隐私：只发送用户草稿与匿名化匹配事实（AI-PRI-1）；提示词固定模板（AI-PRI-2）；日志不含请求/响应内容（AI-PRI-3）。
+
+### 2.9 实现增量（2026-12-18，订阅消息切片）
+
+- `POST /notifications/subscribe`：请求 `{ templates: [{ code, count }] }`，`code ∈ T1–T5`，`count` 1–3；服务端 `user_subscription.remaining_count` 累加（upsert 幂等）。
+- `GET /notifications/settings`：返回 5 个模板的 `{ code, templateId, remainingCount }`；`templateId` 来自配置 `WX_TEMPLATE_*`（未配置为 null）；消息中心「接收通知」据此对剩余 0 的模板重新授权（§7.3）。
+- 推送时机：站内消息落库后、**业务事务提交后**触发（afterCommit），不阻塞业务事务（§7.2、P-7）。
+- 推送收敛：`PENDING → SENT`（成功，`remaining_count--` 条件更新防超扣）/ `FAILED`（微信调用失败，`push_attempts+1`，重试最多 3 次指数退避由切片③任务复用 `NotificationPushService.attemptPush`）/ `SKIPPED`（模板未配置、无授权或次数用尽；站内消息仍可见，BR-18）。
+- 模式：`WX_MOCK=true`（默认）不访问网络视为发送成功，完整走「扣减 + SENT」链路，适合本地与演示；`false` 走真实 `subscribe/send`（`WX_APPID`/`WX_SECRET`，access_token 内存缓存提前 60s 过期）。
+- 内容与隐私：推送内容仅标题/正文（thing1/thing2），不含手机号/QQ/openid（BR-19）；跳转 `pages/post-detail/post-detail?teamPostId|seekPostId=…`；字段名以公众平台实际模板为准，联调时调整。
+
+### 2.10 实现增量（2026-12-18，定时任务/CSV 导入/限流/内容安全切片）
+
+- 内部任务（`X-JOB-TOKEN` 头，配置 `JOB_TOKEN`；令牌错误 403；全部幂等可重复触发，R-2）：
+  - `POST /internal/jobs/expire-posts` → `{teamPosts, seekPosts}`：过期流转 EXPIRED；招募帖同时失效待处理申请/邀请并通知（BR-23），求组帖不失效已发邀请（02 §3.1）。
+  - `POST /internal/jobs/expiry-reminders` → 24h 内到期且未提醒的帖子 → POST_EXPIRING 消息（`expiry_reminded_at` 条件更新幂等）。
+  - `POST /internal/jobs/cleanup` → 过期 ai_cache / 30 天已读消息（未读保留，UC-19 A4）/ 过期或撤销超 7 天会话。
+  - `POST /internal/jobs/retry-pushes`（§7.2 重试落地，新增）→ FAILED 且 attempts<3，指数退避 5min/30min，复用 `NotificationPushService.attemptPush`。
+- 管理员 CSV（§2.2）：`POST /admin/courses/import`（multipart ≤2MB，ADMIN_OPENIDS 白名单）；列 = 课程代码,课程名称,学年,学期[,目标年级,目标专业]，首行表头可选；BR-21 文件内去重 + 目录唯一键双重兜底；BR-22 file_hash 幂等（重传返回原汇总）；逐行容错，错误行给出行号与原因。`GET /admin/courses/imports` 历史分页。
+- 限流（§9 落地，Caffeine 固定窗口，超限 429 + Retry-After）：登录 20/min、发帖 5/min、申请/邀请 10/min、管理员导入 3/h、GET 列表类 120/min；身份维度登录用户 > IP（生产登录请求匿名走 IP；local 下 `X-DEV-OPENID` 会先认证，登录限流按用户维度）；`/internal/**` 与 `/health` 不拦截；AI 的每日 10/30 仍由 `ai_usage` 实现。
+- 内容安全（§10 落地）：`mode=wechat` 真实调用 `wxa/msg_sec_check`（v1），errcode 87014 → 422 `CONTENT_BLOCKED`；网络/额度/权限失败按 fail-open（D18）放行+告警，`fail-open=false` 时 502；access_token 与订阅推送共用内存缓存（提前 60s 过期）；检查在业务方法开头、任何 DB 写入前执行（不持行锁）。
+
 ---
 
 ## 3. 关键请求/响应示例

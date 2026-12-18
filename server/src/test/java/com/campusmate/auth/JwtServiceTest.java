@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -24,7 +25,9 @@ class JwtServiceTest {
                 new AppProperties.Jwt(SECRET, accessTtl, Duration.ofDays(7)),
                 List.of(),
                 new AppProperties.ContentSecurity(true, "mock"),
-                new AppProperties.Wechat(true));
+                new AppProperties.Wechat(true, "", "", Map.of()),
+                new AppProperties.Ai(true, "", "", "", Duration.ofSeconds(3), 10, 30),
+                new AppProperties.Job("test-job-token"));
         return new JwtService(props);
     }
 
@@ -58,7 +61,9 @@ class JwtServiceTest {
                 new AppProperties.Jwt("too-short", Duration.ofHours(2), Duration.ofDays(7)),
                 List.of(),
                 new AppProperties.ContentSecurity(true, "mock"),
-                new AppProperties.Wechat(true));
+                new AppProperties.Wechat(true, "", "", Map.of()),
+                new AppProperties.Ai(true, "", "", "", Duration.ofSeconds(3), 10, 30),
+                new AppProperties.Job("test-job-token"));
         assertThrows(IllegalStateException.class, () -> new JwtService(props));
     }
 }

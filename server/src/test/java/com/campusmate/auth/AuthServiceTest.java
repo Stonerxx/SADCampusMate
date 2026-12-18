@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -58,7 +59,9 @@ class AuthServiceTest {
                         Duration.ofHours(2), Duration.ofDays(7)),
                 List.of("admin-openid"),
                 new AppProperties.ContentSecurity(true, "mock"),
-                new AppProperties.Wechat(true));
+                new AppProperties.Wechat(true, "", "", Map.of()),
+                new AppProperties.Ai(true, "", "", "", Duration.ofSeconds(3), 10, 30),
+                new AppProperties.Job("test-job-token"));
         authService = new AuthService(userMapper, sessionMapper, userService, jwtService, refreshTokens, props);
     }
 
