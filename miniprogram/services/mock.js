@@ -406,12 +406,12 @@ function decorateSeek(post) {
 }
 
 function textOf(post) {
-  // keyword 只搜标题/课程/技能/角色，不搜简介，避免“数据库”搜到简介里提到数据库的帖子
+  // 与后端一致：keyword 只搜标题/课程/角色要求（团队）或期望角色（求组），
+  // 不搜简介/自我介绍；技能用 skill 参数过滤
   return [
     post.title,
     post.roleRequirements,
     post.expectedRole,
-    (post.skills || []).join(' '),
     getCourse(post.courseId || post.targetCourseId)
       ? getCourse(post.courseId || post.targetCourseId).name
       : ''
@@ -432,9 +432,7 @@ function listTeamPosts(params) {
     if (keyword && textOf(post).indexOf(keyword) < 0) return false;
     if (query.courseId && post.courseId !== Number(query.courseId)) return false;
     if (query.skill && (post.skills || []).indexOf(query.skill) < 0) return false;
-    if (query.timeSlot && (post.timeSlots || []).indexOf(query.timeSlot) < 0) {
-      return false;
-    }
+    // 后端 /team-posts 不支持 timeSlot 筛选；时间筛选只作用于求组帖
     return true;
   });
 
@@ -692,6 +690,64 @@ function polishIntro(text) {
   });
 }
 
+function getMyPosts(params) {
+  const query = params || {};
+  const page = Number(query.page || 1);
+  const size = Number(query.size || 20);
+  const all = [];
+
+  teamPosts
+    .filter(function (post) {
+      return post.author && post.author.id === currentUser.id;
+    })
+    .forEach(function (post) {
+      all.push(decorateTeam(post));
+    });
+  seekPosts
+    .filter(function (post) {
+      return post.author && post.author.id === currentUser.id;
+    })
+    .forEach(function (post) {
+      all.push(decorateSeek(post));
+    });
+
+  all.sort(function (a, b) {
+    return new Date(b.createdAt) - new Date(a.createdAt);
+  });
+
+  const total = all.length;
+  const start = (page - 1) * size;
+  const items = all.slice(start, start + size);
+
+  return delay().then(function () {
+    return {
+      items: items,
+      page: page,
+      size: size,
+      total: total,
+      hasNext: start + size < total
+    };
+  });
+}
+
+function getNotificationSettings() {
+  return Promise.resolve([]);
+}
+
+function subscribeNotifications() {
+  return Promise.resolve([]);
+}
+
+function getContacts(teamPostId) {
+  return delay().then(function () {
+    return {
+      teamPostId: teamPostId,
+      contactStatus: 'LOCKED',
+      members: []
+    };
+  });
+}
+
 module.exports = {
   courses: courses,
   currentUser: currentUser,
@@ -705,5 +761,9 @@ module.exports = {
   applyToTeam: applyToTeam,
   login: login,
   getMe: getMe,
-  polishIntro: polishIntro
+  polishIntro: polishIntro,
+  getMyPosts: getMyPosts,
+  getNotificationSettings: getNotificationSettings,
+  subscribeNotifications: subscribeNotifications,
+  getContacts: getContacts
 };

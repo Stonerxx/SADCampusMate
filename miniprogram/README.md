@@ -1,7 +1,7 @@
 # CampusMate 小程序（前端 A 骨架）
 
 > 负责：孙铭坤（前端 A） · 范围：首页 / 搜索筛选 / 发布招募帖 / 发布求组帖 / 帖子详情 / 申请加入
-> 状态：Mock 可跑；真实后端只接了登录、个人资料、课程目录（赵恩泽已完成），帖子接口待后端补。
+> 状态：默认 Mock 可跑；后端完整实现已合入，切 `local` 可联调真实接口。
 
 ## 1. 在微信开发者工具里打开
 
@@ -33,43 +33,64 @@
 
 ### 本地后端（local 模式）
 
-```bash
-# 1. 起 MySQL
-docker compose up -d mysql
+按 [`server/README.md`](../server/README.md) 启动：
 
-# 2. 起后端（需要 Maven；也可以在 IDEA 里跑 CampusMateApplication）
+```bash
+# 1. 建库（只需一次）
+mysql -uroot -p < ../scripts/setup-db.sql
+# 2. 复制本地配置
+cp server/src/main/resources/application-local.yml.example server/src/main/resources/application-local.yml
+# 3. 起后端（需要 JDK 17 + Maven）
 cd server
 mvn spring-boot:run
 ```
 
-后端默认 `local` profile，Flyway 会自动建表；登录接口接受 `X-DEV-OPENID`（`config.local.devOpenid`，默认 `dev-sun`）。
+后端默认 `local` profile，Flyway 自动建表；登录接口接受 `X-DEV-OPENID`（`config.local.devOpenid`，默认 `dev-sun`）。
+本地默认 `WX_MOCK=true`、`AI_MOCK=true`，不需要真实微信/LLM 密钥。
+
+然后把 `config/env.js` 的 `MODE` 改成 `local`，重启/重新编译小程序；如果之前是 mock 登录态，清一下 DevTools 缓存再进，避免用 mock token 调真实接口。
+开发者工具需勾选“不校验合法域名”；真机调试在右上角打开调试模式。
+
+> 新建的本地库只有课程目录，没有帖子；先用小程序发一条招募帖/求组帖，或用 `scripts/smoke/` 里的请求样例创建测试数据。
 
 ## 3. 页面
 
 | 页面 | 路径 | 说明 |
 |---|---|---|
 | 首页 | `pages/home/home` | 双信息流（招募团队 / 找团队）、搜索、筛选、卡片 |
-| 详情 | `pages/post-detail/post-detail` | 帖子详情、匹配分析、联系方式锁定、申请加入弹层 |
+| 详情 | `pages/post-detail/post-detail` | 帖子详情、匹配分析、联系方式状态/查看、申请加入弹层；支持订阅消息跳转的 `teamPostId`/`seekPostId` 参数 |
 | 发布 | `pages/post-create/post-create` | 招募帖 / 求组帖表单、技能标签、时间片、有效期 |
 | 消息 | `pages/messages/messages` | 占位，前端 B 接入 |
 | 我的 | `pages/me/me` | 登录态占位，前端 B 接入 |
 
 ## 4. 已对齐的后端契约
 
-只用了赵恩泽已实现的接口：
+前端 A 已接/对齐的接口（实现见 `server/`）：
 
-- `POST /api/v1/auth/login`、`/auth/refresh`、`/auth/logout`
-- `GET/PATCH /api/v1/me`、`PUT /me/skills`、`GET/PUT /me/contact`
-- `GET /api/v1/courses`
+- `POST /auth/login`、`/auth/refresh`、`/auth/logout`
+- `GET /courses`、`GET /me`、`GET /me/posts`、`PATCH /me`、`PUT /me/skills`、`GET/PUT /me/contact`
+- `GET /team-posts`、`GET /team-posts/{id}`、`POST /team-posts`、`POST /team-posts/{id}/applications`
+- `GET /seek-posts`、`GET /seek-posts/{id}`、`POST /seek-posts`
+- `POST /ai/polish`、`POST /ai/match-reason`
+- `GET /team-posts/{id}/contacts`
+- `GET /notifications/settings`、`POST /notifications/subscribe`
 
-帖子/申请/邀请接口后端还没实现，当前走 `services/mock.js`。接口就绪后，把 `config.mode` 改成 `local`，并确认 `services/api.js` 里的路径与 `docs/design/03-api-permissions-events.md` 一致。
+联调时的几个契约点：
+
+- `keyword` 只搜标题/课程/角色要求（招募帖）或期望角色（求组帖），**不搜简介/自我介绍**；技能用 `skill` 参数。
+- `timeSlot` 目前只有 `/seek-posts` 支持；`/team-posts` 暂不支持时间筛选，首页已按此提示。
+- 招募帖详情会优先用本人同课程的有效求组帖算匹配（`seekPostId`）；没有求组帖时用个人资料简化匹配。
+- 订阅消息跳转路径是 `pages/post-detail/post-detail?teamPostId=…` 或 `?seekPostId=…`，详情页已兼容。
+- 联系方式只在 `GET /team-posts/{id}/contacts` 返回；详情页仅在 `contactStatus=AVAILABLE` 时显示“查看”。
 
 ## 5. 已知限制 / 下一步
 
+- 招募帖列表暂不支持时间筛选（后端契约），前端已把筛选提示改为“仅找团队”。
+- `keyword` 不搜技能；技能用筛选器的 `skill` 条件。若要让关键词也搜技能，需要后端补查询。
+- 消息、个人中心、我的帖子、申请审核、邀请处理由前端 B 负责，当前是占位页；B 可以直接复用 `api.js` 的 `getMyPosts`、`getNotificationSettings`、`subscribeNotifications`。
+- 订阅消息真机下发需要正式 AppID + 公众平台模板；本地默认 `WX_MOCK=true`，只走站内消息链路。
 - 未接 Vant Weapp，先用原生组件，避免 npm 构建阻塞；后续按需引入。
-- 消息、个人中心、我的帖子、申请审核、邀请处理由前端 B 负责，当前是占位页。
-- 发布/申请在真实模式下会 404（后端未实现），Mock 模式可完整体验。
-- 匹配分数/理由是前端 mock 的规则计算，只用于 UI 演示；正式算法见 `docs/design/03` §8。
+- Mock 模式仍保留（默认），方便没后端的同学/答辩演示；切 `local` 前确认后端已启动。
 - `project.private.config.json` 已 gitignore，不要提交本地私有配置。
 
 ## 6. 目录

@@ -96,7 +96,10 @@
     <view class="contact__icon">锁</view>
     <view class="contact__body">
       <view class="section__title">联系方式</view>
-      <view class="muted small">双方确认组队后，才展示对方授权公开的手机号 / QQ</view>
+      <view class="muted small">{{post.contactHint}}</view>
+    </view>
+    <view class="contact__btn" wx:if="{{post.canViewContacts}}" bindtap="onViewContacts">
+      {{contactsLoading ? '加载中…' : '查看'}}
     </view>
   </view>
 
@@ -132,6 +135,20 @@
       <view class="btn btn--ghost subscribe-btn" bindtap="onSubscribeCancel">取消</view>
       <view class="btn btn--primary subscribe-btn" bindtap="onSubscribeAllow">允许</view>
     </view>
+  </view>
+
+  <view class="mask" wx:if="{{showContacts}}" bindtap="onContactsClose"></view>
+  <view class="contacts-card" wx:if="{{showContacts}}" catchtap="noop">
+    <view class="sheet__title">团队成员联系方式</view>
+    <view class="contacts-card__list">
+      <view class="contact-row" wx:for="{{contacts}}" wx:key="userId">
+        <view class="contact-row__name">{{item.nickname}} · {{item.roleText}}</view>
+        <view class="contact-row__line">手机：{{item.phone || '未公开'}}</view>
+        <view class="contact-row__line">QQ：{{item.qq || '未公开'}}</view>
+      </view>
+      <view class="muted small" wx:if="{{contacts.length === 0}}">暂无联系方式</view>
+    </view>
+    <view class="btn btn--primary" bindtap="onContactsClose">关闭</view>
   </view>
 
   <view class="mask" wx:if="{{showApply}}" bindtap="onApplyClose"></view>

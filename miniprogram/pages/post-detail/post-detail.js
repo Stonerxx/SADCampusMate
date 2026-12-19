@@ -15,16 +15,41 @@ Page({
     applyReason: '',
     applyRole: '',
     submitting: false,
+    showContacts: false,
+    contacts: [],
+    contactsLoading: false,
+    notifyTemplateId: '',
     user: null,
     userInitial: '孙'
   },
 
   onLoad(options) {
-    const id = Number(options.id);
-    const type = options.type === 'SEEK' ? 'SEEK' : 'TEAM';
-    this.setData({ id: id, type: type });
+    let id = options.id;
+    let type = options.type === 'SEEK' ? 'SEEK' : 'TEAM';
+
+    // 订阅消息跳转：pages/post-detail/post-detail?teamPostId=… / ?seekPostId=…
+    if (options.teamPostId) {
+      id = options.teamPostId;
+      type = 'TEAM';
+    } else if (options.seekPostId) {
+      id = options.seekPostId;
+      type = 'SEEK';
+    }
+
+    if (!id) {
+      this.setData({ loading: false, error: '缺少帖子 ID' });
+      return;
+    }
+
+    this.setData({ id: Number(id), type: type });
     this.loadPost();
     this.loadUser();
+  },
+
+  onShow() {
+    if (this._loaded) {
+      this.loadPost();
+    }
   },
 
   loadUser() {
@@ -35,27 +60,111 @@ Page({
           user: user,
           userInitial: fmt.avatarText(user && user.nickname)
         });
+        this.loadNotifySettings();
+      })
+      .catch(() => {});
+  },
+
+  loadNotifySettings() {
+    if (config.mode === 'mock') return;
+    api
+      .getNotificationSettings()
+      .then((list) => {
+        const t2 = (list || []).find(function (item) {
+          return item.code === 'T2';
+        });
+        if (t2 && t2.templateId) {
+          this.setData({ notifyTemplateId: t2.templateId });
+        }
       })
       .catch(() => {});
   },
 
   loadPost() {
     this.setData({ loading: true, error: '' });
-    const loader =
-      this.data.type === 'TEAM' ? api.getTeamPost : api.getSeekPost;
-    loader(this.data.id)
-      .then((post) => {
-        this.setData({
-          post: this.decorate(post),
-          loading: false
-        });
+    // 先等登录态，详情里的匹配/申请状态才按当前用户计算
+    auth
+      .ensureLogin()
+      .catch(() => null)
+      .then(() => this.fetchPost());
+  },
+
+  fetchPost() {
+    if (this.data.type === 'SEEK') {
+      api
+        .getSeekPost(this.data.id)
+        .then((post) => this.applyPost(post))
+        .catch((err) => this.failPost(err));
+      return;
+    }
+
+    // 招募帖：如果我有同课程的有效求组帖，带上 seekPostId，匹配更准确
+    Promise.all([
+      api.getTeamPost(this.data.id),
+      api.getMyPosts({ page: 1, size: 50 }).catch(() => null)
+    ])
+      .then((results) => {
+        const post = results[0];
+        const my = results[1];
+        const seek = this.findMySeekPost(post, my);
+        this._seekPostId = seek ? seek.id : null;
+        if (seek) {
+          return api
+            .getTeamPost(this.data.id, { seekPostId: seek.id })
+            .catch(() => post);
+        }
+        return post;
       })
-      .catch((err) => {
-        this.setData({
-          loading: false,
-          error: (err && err.message) || '加载失败，请稍后重试'
-        });
-      });
+      .then((post) => this.applyPost(post))
+      .catch((err) => this.failPost(err));
+  },
+
+  findMySeekPost(teamPost, my) {
+    if (!my || !my.items) return null;
+    const courseId =
+      teamPost.courseId || (teamPost.course && teamPost.course.id);
+    return (
+      my.items.find(function (item) {
+        const itemCourseId =
+          item.targetCourseId || (item.course && item.course.id);
+        return (
+          item.type === 'SEEK' &&
+          item.status === 'ACTIVE' &&
+          Number(itemCourseId) === Number(courseId)
+        );
+      }) || null
+    );
+  },
+
+  applyPost(post) {
+    this._loaded = true;
+    this.setData({
+      post: this.decorate(post),
+      loading: false
+    });
+
+    // 规则分数/事实先展示；再异步请求 AI 推荐理由，不阻塞页面
+    if (this.data.type === 'TEAM' && config.mode !== 'mock' && post.match) {
+      api
+        .getMatchReason(this.data.id, this._seekPostId || null)
+        .then((res) => {
+          if (!res || !res.reason) return;
+          this.setData({
+            'post.match.reason': res.reason,
+            'post.match.reasonSource': res.reasonSource || 'TEMPLATE',
+            'post.matchSource':
+              res.reasonSource === 'LLM' ? 'AI 生成，仅供参考' : '规则匹配'
+          });
+        })
+        .catch(() => {});
+    }
+  },
+
+  failPost(err) {
+    this.setData({
+      loading: false,
+      error: (err && err.message) || '加载失败，请稍后重试'
+    });
   },
 
   decorate(post) {
@@ -81,6 +190,14 @@ Page({
       : '当前不可申请';
     const actionClass =
       (isSeek ? canInvite : canApply) ? 'btn--primary' : 'btn--disabled';
+    const contactStatus = post.contactStatus || 'LOCKED';
+    let contactHint = '双方确认组队后，才展示对方授权公开的手机号 / QQ';
+    if (contactStatus === 'AVAILABLE') {
+      contactHint = '已确认组队，可查看对方公开的联系方式';
+    } else if (contactStatus === 'NOT_SHARED') {
+      contactHint = '已确认组队，但对方暂未公开联系方式';
+    }
+    const canViewContacts = !isSeek && contactStatus === 'AVAILABLE';
 
     return Object.assign({}, post, {
       isSeek: isSeek,
@@ -104,7 +221,9 @@ Page({
         ? post.expectedRole || '角色待定'
         : post.roleRequirements || '未填写角色要求',
       descriptionText: isSeek ? post.intro : post.description,
-      contactStatus: post.contactStatus || 'LOCKED',
+      contactStatus: contactStatus,
+      contactHint: contactHint,
+      canViewContacts: canViewContacts,
       match: match,
       matchFacts: facts,
       showMatch: !!(match && match.score),
@@ -143,11 +262,22 @@ Page({
   onSubscribeAllow() {
     this.setData({ showSubscribe: false });
     const templateId =
-      config.subscribeTemplateIds &&
-      config.subscribeTemplateIds.applicationResult;
+      this.data.notifyTemplateId ||
+      (config.subscribeTemplateIds &&
+        config.subscribeTemplateIds.applicationResult) ||
+      '';
+
     if (config.mode !== 'mock' && templateId && wx.requestSubscribeMessage) {
       wx.requestSubscribeMessage({
         tmplIds: [templateId],
+        success: (res) => {
+          if (res && res[templateId] === 'accept') {
+            // T2 = 审核结果；一次授权一次下发
+            api
+              .subscribeNotifications([{ code: 'T2', count: 1 }])
+              .catch(() => {});
+          }
+        },
         complete: () => {
           this.openApply();
         }
@@ -215,6 +345,37 @@ Page({
           icon: 'none'
         });
       });
+  },
+
+  onViewContacts() {
+    const post = this.data.post;
+    if (!post || !post.canViewContacts || this.data.contactsLoading) return;
+    this.setData({ contactsLoading: true });
+    api
+      .getContacts(this.data.id)
+      .then((res) => {
+        const members = ((res && res.members) || []).map(function (m) {
+          return Object.assign({}, m, {
+            roleText: m.role === 'INITIATOR' ? '发起者' : '成员'
+          });
+        });
+        this.setData({
+          contactsLoading: false,
+          contacts: members,
+          showContacts: true
+        });
+      })
+      .catch((err) => {
+        this.setData({ contactsLoading: false });
+        wx.showToast({
+          title: (err && err.message) || '无法查看联系方式',
+          icon: 'none'
+        });
+      });
+  },
+
+  onContactsClose() {
+    this.setData({ showContacts: false });
   },
 
   onInviteTap() {

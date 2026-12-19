@@ -233,6 +233,57 @@
   flex: 1;
 }
 
+.contact__btn {
+  flex-shrink: 0;
+  padding: 10rpx 24rpx;
+  margin-left: 16rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid #c9d8ff;
+  color: #2f6fed;
+  font-size: 24rpx;
+  background: #fff;
+}
+
+.contacts-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 620rpx;
+  max-height: 70vh;
+  transform: translate(-50%, -50%);
+  padding: 32rpx;
+  background: #fff;
+  border-radius: 32rpx;
+  z-index: 33;
+}
+
+.contacts-card__list {
+  max-height: 48vh;
+  overflow-y: auto;
+  margin: 18rpx 0 24rpx;
+}
+
+.contact-row {
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid #f0f2f7;
+}
+
+.contact-row:last-child {
+  border-bottom: none;
+}
+
+.contact-row__name {
+  color: #172033;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.contact-row__line {
+  margin-top: 6rpx;
+  color: #536079;
+  font-size: 24rpx;
+}
+
 .detail-bottom {
   position: fixed;
   left: 0;

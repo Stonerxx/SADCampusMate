@@ -418,6 +418,12 @@
   flex-wrap: wrap;
 }
 
+.sheet__hint {
+  color: #a6afbf;
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
 .pill {
   padding: 12rpx 24rpx;
   margin: 0 14rpx 14rpx 0;
