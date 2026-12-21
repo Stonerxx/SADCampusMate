@@ -4,7 +4,7 @@ import com.campusmate.ai.enums.AiScene;
 
 /**
  * 本地/演示模式（AI_MOCK=true，默认）：确定性输出，不访问网络。
- * - POLISH：返回清理稿（去尾部标点、截断）；
+ * - POLISH：返回清理稿（去尾部标点；上限截断由 polish 流程在恢复联系方式后统一执行）；
  * - MATCH_REASON：按 §8.3 模板句式拼事实，与降级行为一致；
  * 响应 source/reasonSource 按 model()="mock" 标注为 MOCK/TEMPLATE，如实反映产出方式。
  */

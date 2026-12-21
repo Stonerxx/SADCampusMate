@@ -126,7 +126,7 @@ public class AiService {
         // 缓存先于配额：缓存复用零成本，不占每日限额（AI-LAT-2）
         AiCache hit = findCache(key);
         if (hit != null) {
-            return new PolishResponse(restoreContacts(hit.getOutputText(), req.text()), sourceOf(hit.getModel()));
+            return new PolishResponse(restoreAndTruncate(hit.getOutputText(), req.text()), sourceOf(hit.getModel()));
         }
         String lock = quotaLock(userId, AiScene.POLISH, props.ai().polishDailyLimit());
         try {
@@ -140,7 +140,7 @@ public class AiService {
             }
             recordUsage(userId, AiScene.POLISH, AiUsageStatus.USED, 0);
             saveCache(key, AiScene.POLISH, suggestion);
-            return new PolishResponse(restoreContacts(suggestion, req.text()), sourceOf(llm.model()));
+            return new PolishResponse(restoreAndTruncate(suggestion, req.text()), sourceOf(llm.model()));
         } finally {
             aiUsageMapper.releaseLock(lock);
         }
@@ -273,32 +273,68 @@ public class AiService {
 
     // ============================== 文案工具（包内可见，供测试与 MockLlmClient 复用） ==============================
 
-    /** 联系方式识别模式（AI-PRI-1）：手机号 / QQ / 微信 / 邮箱。 */
+    /** 联系方式识别模式（AI-PRI-1）：手机号 / QQ / 微信 / 邮箱。
+     *  手机号覆盖分隔符写法（138-1234-5678 / 138 1234 5678）；微信标签覆盖微信/威信/weixin/wechat/wx/vx。
+     *  宁多打码（误伤代价=联系方式被隐藏，安全侧）勿漏打码（漏掉=原文外发）。 */
     static final List<Pattern> CONTACT_PATTERNS = List.of(
-            Pattern.compile("1[3-9]\\d{9}"),
+            Pattern.compile("1[3-9](?:[\\s-]?\\d){9}"),
             Pattern.compile("[qQ]{2}\\s*[:：]?\\s*\\d{5,}"),
-            Pattern.compile("(?:微信|weixin|wechat)\\s*[:：]?\\s*[a-zA-Z0-9_-]{4,}"),
+            Pattern.compile("(?:微信|威信|weixin|wechat)\\s*[:：]?\\s*[a-zA-Z0-9_-]{4,}"),
+            // wx/vx 标签短、易误伤英文，用词边界约束（前一个字符不能是字母/数字/下划线）
+            Pattern.compile("(?<![a-zA-Z0-9_])(?:wx|vx|WX|VX|Wx|Vx)\\s*[:：]?\\s*[a-zA-Z0-9_-]{4,}"),
             Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}")
     );
     static final String MASK_PREFIX = "【已隐藏联系方式";
 
-    /** 发送 LLM 前打码：每个联系方式替换为序号占位（【已隐藏联系方式N】）。 */
-    static String maskContacts(String text) {
+    /** 联系方式在原文中的位置与内容（mask 与 restore 共用的同一套序号口径）。 */
+    private record ContactSpan(int start, int end, String text) {
+    }
+
+    /**
+     * 按模式顺序扫描原文、按出现位置排序收集联系方式。
+     * 重叠不重复计数：宽匹配（如"微信 wx_abc123"）先接受，被它覆盖的子串（"wx_abc123"）跳过——
+     * 保证 mask 与 restore 的占位序号一致。
+     */
+    static List<ContactSpan> collectContactSpans(String text) {
+        List<ContactSpan> spans = new ArrayList<>();
         if (text == null) {
-            return null;
+            return spans;
         }
-        String out = text;
-        int i = 1;
         for (Pattern p : CONTACT_PATTERNS) {
-            Matcher m = p.matcher(out);
-            StringBuffer sb = new StringBuffer();
+            Matcher m = p.matcher(text);
             while (m.find()) {
-                m.appendReplacement(sb, Matcher.quoteReplacement(MASK_PREFIX + (i++) + "】"));
+                boolean overlaps = false;
+                for (ContactSpan s : spans) {
+                    if (m.start() < s.end() && m.end() > s.start()) {
+                        overlaps = true;
+                        break;
+                    }
+                }
+                if (!overlaps) {
+                    spans.add(new ContactSpan(m.start(), m.end(), m.group()));
+                }
             }
-            m.appendTail(sb);
-            out = sb.toString();
         }
-        return out;
+        spans.sort((a, b) -> Integer.compare(a.start(), b.start()));
+        return spans;
+    }
+
+    /** 发送 LLM 前打码：每个联系方式替换为序号占位（【已隐藏联系方式N】），序号与 collectContactSpans 一致。 */
+    static String maskContacts(String text) {
+        List<ContactSpan> spans = collectContactSpans(text);
+        if (spans.isEmpty()) {
+            return text;
+        }
+        StringBuilder sb = new StringBuilder();
+        int pos = 0;
+        for (int i = 0; i < spans.size(); i++) {
+            ContactSpan s = spans.get(i);
+            sb.append(text, pos, s.start());
+            sb.append(MASK_PREFIX).append(i + 1).append("】");
+            pos = s.end();
+        }
+        sb.append(text, pos, text.length());
+        return sb.toString();
     }
 
     /** 按请求方自己的原文恢复占位（缓存共享打码版，恢复只发生在本地，LLM 永不见原文联系方式）。 */
@@ -306,22 +342,46 @@ public class AiService {
         if (maskedOutput == null || original == null) {
             return maskedOutput;
         }
-        List<String> contacts = new ArrayList<>();
-        for (Pattern p : CONTACT_PATTERNS) {
-            Matcher m = p.matcher(original);
-            while (m.find()) {
-                contacts.add(m.group());
-            }
-        }
+        List<ContactSpan> contacts = collectContactSpans(original);
         Matcher m = Pattern.compile("【已隐藏联系方式(\\d+)】").matcher(maskedOutput);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
             int idx = Integer.parseInt(m.group(1)) - 1;
-            String replacement = idx >= 0 && idx < contacts.size() ? contacts.get(idx) : m.group();
+            String replacement = idx >= 0 && idx < contacts.size() ? contacts.get(idx).text() : m.group();
             m.appendReplacement(sb, Matcher.quoteReplacement(replacement));
         }
         m.appendTail(sb);
         return sb.toString();
+    }
+
+    /**
+     * 恢复联系方式后统一截断到上限。恢复可能让文本变长（原文联系方式比占位符长），
+     * 若截断点恰好落在联系方式中间，则回退到该联系方式之前——不把手机号/微信截成半截。
+     */
+    private static String restoreAndTruncate(String maskedOutput, String original) {
+        return truncateKeepingContacts(restoreContacts(maskedOutput, original), POLISH_MAX_CHARS);
+    }
+
+    /** 截断到上限；截断点落在联系方式中间时回退到该联系方式之前（反复回退直到稳定）。 */
+    static String truncateKeepingContacts(String text, int max) {
+        if (text == null || text.length() <= max) {
+            return text;
+        }
+        int cut = max;
+        boolean moved;
+        do {
+            moved = false;
+            for (Pattern p : CONTACT_PATTERNS) {
+                Matcher m = p.matcher(text);
+                while (m.find()) {
+                    if (m.start() < cut && m.end() > cut) {
+                        cut = m.start();
+                        moved = true;
+                    }
+                }
+            }
+        } while (moved);
+        return text.substring(0, cut);
     }
 
     /** 缓存 key：sha256(scene + 输入)，64 位 hex（03 §8.3）。 */
@@ -335,11 +395,12 @@ public class AiService {
         }
     }
 
-    /** 润色输出清理：去首尾空白、尾部标点，截断到上限。 */
+    /** 润色输出清理：去首尾空白、尾部标点。
+     *  截断不在这一步做：恢复联系方式后再统一截断（{@link #restoreAndTruncate}），
+     *  否则恢复会让长度越过上限，且可能在截断点切出半截联系方式。 */
     static String cleanDraft(String text) {
         String s = text == null ? "" : text.trim();
-        s = s.replaceAll("[，。！？!?\\s]+$", "");
-        return truncate(s, POLISH_MAX_CHARS);
+        return s.replaceAll("[，。！？!?\\s]+$", "");
     }
 
     /** 推荐理由清理：去首尾空白、成对引号，截断到 80 字（03 §8.3）。 */

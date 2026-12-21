@@ -29,11 +29,11 @@ class AiServiceHelperTest {
     }
 
     @Test
-    void cleanDraftStripsTrailingPunctuationAndTruncates() {
+    void cleanDraftStripsTrailingPunctuation() {
         assertEquals("我是张三，熟悉 Java", AiService.cleanDraft("  我是张三，熟悉 Java。！  "));
         assertEquals("", AiService.cleanDraft(null));
-        String longText = "a".repeat(2000);
-        assertEquals(1000, AiService.cleanDraft(longText).length());
+        // 不再截断：截断在恢复联系方式后统一执行，见 truncateKeepingContacts 相关用例
+        assertEquals(2000, AiService.cleanDraft("a".repeat(2000)).length());
     }
 
     @Test
@@ -80,6 +80,21 @@ class AiServiceHelperTest {
     }
 
     @Test
+    void maskContactsCoversSeparatedPhoneAndShortWechatLabels() {
+        // PR #6 review：分隔符手机号与 vx/wx/威信 标签此前漏打码
+        String in = "电话 138-1234-5678 或 138 1234 5678，vx: abc12345，wx: abc67890，威信 xyz98765，邮箱 b@c.com";
+        String masked = AiService.maskContacts(in);
+
+        assertTrue(masked.contains("已隐藏联系方式"));
+        assertFalse(masked.contains("138-1234-5678"));
+        assertFalse(masked.contains("138 1234 5678"));
+        assertFalse(masked.contains("abc12345"));
+        assertFalse(masked.contains("abc67890"));
+        assertFalse(masked.contains("xyz98765"));
+        assertFalse(masked.contains("b@c.com"));
+    }
+
+    @Test
     void restoreContactsPutsBackOriginalInEncounterOrder() {
         String original = "微信 wx_abc123，电话 13812345678，邮箱 a@b.com";
         String masked = AiService.maskContacts(original);
@@ -92,9 +107,45 @@ class AiServiceHelperTest {
     }
 
     @Test
+    void restoreContactsRoundTripsSeparatedPhoneAndShortLabels() {
+        String original = "电话 138-1234-5678，vx: abc12345，威信 xyz98765";
+        String masked = AiService.maskContacts(original);
+        String restored = AiService.restoreContacts("加我" + masked + "聊", original);
+
+        assertTrue(restored.contains("138-1234-5678"));
+        assertTrue(restored.contains("vx: abc12345"));
+        assertTrue(restored.contains("威信 xyz98765"));
+        assertFalse(restored.contains("已隐藏联系方式"));
+    }
+
+    @Test
     void restoreContactsKeepsPlaceholderWhenNoOriginalMatch() {
         // 占位序号超出原文联系方式数 → 保留占位（不编造、不泄露）
         assertEquals("联系【已隐藏联系方式3】即可",
                 AiService.restoreContacts("联系【已隐藏联系方式3】即可", "微信 wx_abc123"));
+    }
+
+    @Test
+    void truncateKeepingContactsCapsAtLimitWithoutSplittingContact() {
+        // PR #6 review：恢复后越过 1000 字上限，且截断点（1000）落在联系方式中间
+        // 995 个 a + 11 位手机号 + 10 个 z → 恢复后 1016 字；截断点应回退到手机号之前
+        String maskedOut = "a".repeat(995) + "【已隐藏联系方式1】" + "z".repeat(10);
+        String original = "电话 13812345678";
+        String restored = AiService.restoreContacts(maskedOut, original);
+        String out = AiService.truncateKeepingContacts(restored, 1000);
+
+        assertEquals(995, out.length());
+        assertEquals("a".repeat(995), out);
+        assertFalse(out.contains("138"));
+    }
+
+    @Test
+    void truncateKeepingContactsPassesThroughUnderLimitAndExactLimit() {
+        // 恢复后仍在上限内 → 原样返回
+        assertEquals("你好", AiService.truncateKeepingContacts("你好", 1000));
+        // 恰好 1000 字 → 不截（自然输出恰好等于上限不误判截断）
+        assertEquals(1000, AiService.truncateKeepingContacts("a".repeat(1000), 1000).length());
+        // 无联系方式超限 → 普通截断
+        assertEquals("a".repeat(1000), AiService.truncateKeepingContacts("a".repeat(1500), 1000));
     }
 }

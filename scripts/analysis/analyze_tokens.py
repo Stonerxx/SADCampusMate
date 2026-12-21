@@ -25,18 +25,36 @@ from collections import Counter, defaultdict
 KB = 1024
 
 
+def repo_root():
+    """从当前工作目录向上找仓库根（含 .git 的目录），找不到返回 None。"""
+    d = os.path.abspath(os.getcwd())
+    while True:
+        if os.path.exists(os.path.join(d, ".git")):
+            return d
+        parent = os.path.dirname(d)
+        if parent == d:
+            return None
+        d = parent
+
+
 def default_dir():
-    """会话目录自动发现：优先旧固定目录；否则在 ~/.claude/projects 下找与当前仓库同名的目录。"""
+    """会话目录自动发现：Claude Code 项目目录名 = 仓库根路径（: 与 \\ / 换成 -），
+    从当前仓库根推导——只有当前仓库确实对应那个目录时才使用（在别的仓库跑不会误用旧目录）。"""
     projects = os.path.join(os.path.expanduser("~"), ".claude", "projects")
     if not os.path.isdir(projects):
         return None
-    fixed = os.path.join(projects, "C--Users-LENOVO-Desktop-camspus-SADCampusMate")
-    if os.path.isdir(fixed):
-        return fixed
-    repo = os.path.basename(os.getcwd())
-    matches = [os.path.join(projects, d) for d in os.listdir(projects)
-               if repo.lower() in d.lower() and os.path.isdir(os.path.join(projects, d))]
-    return matches[0] if len(matches) == 1 else None
+    root = repo_root()
+    if root:
+        expected = root.replace(":", "-").replace("\\", "-").replace("/", "-")
+        direct = os.path.join(projects, expected)
+        if os.path.isdir(direct):
+            return direct
+        # 兜底：目录名含当前仓库名（路径迁移/盘符不同时），仅在唯一命中时使用
+        repo = os.path.basename(root)
+        matches = [os.path.join(projects, d) for d in os.listdir(projects)
+                   if repo.lower() in d.lower() and os.path.isdir(os.path.join(projects, d))]
+        return matches[0] if len(matches) == 1 else None
+    return None
 
 
 def iter_lines(path):

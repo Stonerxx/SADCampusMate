@@ -35,3 +35,7 @@ Thumbs.db
 
 # 实验产物（可重跑生成）
 scripts/analysis/ai-poc/results/
+
+# Python 脚本（scripts/）
+__pycache__/
+*.pyc

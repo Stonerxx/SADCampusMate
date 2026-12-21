@@ -3,11 +3,12 @@
 """AI 文案助手 POC 实验 runner（方案 docs/experiments/ai-poc-plan.md 的 E3）。
 
 直连 OpenAI 兼容 chat/completions（DeepSeek 等），提示词/参数与 server 端完全一致：
-  - system prompt 原样复制自 AiService.MATCH_REASON_SYSTEM / POLISH_SYSTEM（改提示词时两边同步）；
+  - system prompt：v1 原样复制自 AiService.MATCH_REASON_SYSTEM / POLISH_SYSTEM（改提示词时两边同步）；
+    v2 为 R2 候选（见 PROMPTS 字典），--prompt-version 决定实际发送哪个版本；
   - max_tokens=300、temperature=0.7、3s 超时为 server 当前默认（RealLlmClient / app.ai.timeout），
     用 --max-tokens/--temperature/--timeout 覆盖即可跑方案 R1/R3/R5 的对照实验；
-  - 输出后处理（cleanDraft/cleanReason）与 AiService 同口径（截断/去标点/去引号）；
-  - 润色发送前联系方式打码、输出后按原文恢复，与 AiService.maskContacts/restoreContacts 同口径（AI-PRI-1）。
+  - 输出后处理（cleanDraft/cleanReason）与 AiService 同口径（去标点/去引号/截断）；
+  - 润色链路与 AiService.polish 同口径：打码→发送→清理→按原文恢复→联系人不截半截地截断到上限（AI-PRI-1）。
 
 用法：
   POC_API_KEY=sk-xxx python run_experiment.py --scene polish --mode api --include-baselines
@@ -24,6 +25,7 @@
 """
 import argparse
 import csv
+import hashlib
 import json
 import os
 import re
@@ -47,6 +49,18 @@ POLISH_SYSTEM = ("你是校园组队平台的文案助手。润色用户提供�
                  "修正语病与标点，让表达清晰自然；保持原意，"
                  "不得添加用户未提供的事实（如成绩、经历、联系方式）；"
                  "直接输出润色后的文本，不要任何前缀或解释。")
+# --prompt-version 实际决定发往 API 的 system 提示词：
+#   v1 与 server AiService 原样同步；v2 为 R2 候选（压缩 + 显式防幻觉措辞），只存在于 runner，
+#   R2 对比后若 v2 胜出再回写 server（改 AiService.POLISH_SYSTEM / MATCH_REASON_SYSTEM 并同步此处）。
+PROMPTS = {
+    "v1": {"polish": POLISH_SYSTEM, "reason": MATCH_REASON_SYSTEM},
+    "v2": {
+        "polish": ("润色自我介绍草稿：只修语病、错别字与标点，不改原意；"
+                   "禁止新增任何事实、经历、承诺或联系方式；直接输出结果，不要前缀或解释。"),
+        "reason": ("根据匹配事实写一句推荐理由：只准用给定事实，禁止编造、承诺或评价；"
+                   "一句话，不超过 80 个汉字；直接输出，不要前缀或解释。"),
+    },
+}
 REASON_MAX_CHARS = 80
 POLISH_MAX_CHARS = 1000
 DEFAULT_MAX_TOKENS = 300
@@ -66,19 +80,35 @@ def reason_prompt(course_name, role_requirements, expected_role, facts):
 
 
 def clean_draft(text):
-    """与 AiService.cleanDraft 同口径。"""
-    import re
+    """与 AiService.cleanDraft 同口径：去首尾空白、尾部标点（截断在恢复联系方式后统一执行）。"""
     s = (text or "").strip()
-    s = re.sub(r"[，。！？!?\s]+$", "", s)
-    return s[:POLISH_MAX_CHARS] if len(s) > POLISH_MAX_CHARS else s
+    return re.sub(r"[，。！？!?\s]+$", "", s)
+
+
+def truncate_after_restore(text):
+    """与 AiService.truncateKeepingContacts 同口径：截断到 1000；
+    截断点落在联系方式中间时回退到该联系方式之前（不截出半截手机号/微信）。"""
+    if text is None or len(text) <= POLISH_MAX_CHARS:
+        return text
+    cut = POLISH_MAX_CHARS
+    moved = True
+    while moved:
+        moved = False
+        for pat in CONTACT_PATTERNS:
+            for m in pat.finditer(text):
+                if m.start() < cut < m.end():
+                    cut = m.start()
+                    moved = True
+    return text[:cut]
 
 
 def clean_reason(text):
-    """与 AiService.cleanReason 同口径。"""
+    """与 AiService.cleanReason 同口径：去首尾空白、成对引号（截断在 run_sample 统一执行，
+    这样截断判定用的是截断前长度——恰好 80 字不误判、口径与 polish 一致）。"""
     s = (text or "").strip()
     if len(s) >= 2 and ((s.startswith("“") and s.endswith("”")) or (s.startswith('"') and s.endswith('"'))):
         s = s[1:-1].strip()
-    return s[:REASON_MAX_CHARS] if len(s) > REASON_MAX_CHARS else s
+    return s
 
 
 def estimate_tokens(text):
@@ -91,9 +121,10 @@ def estimate_tokens(text):
 # ===== 效果自动检查（不花钱的维度，脚本做；语义类仍靠人工评分表） =====
 
 CONTACT_PATTERNS = [
-    re.compile(r"1[3-9]\d{9}"),                                   # 手机号
+    re.compile(r"1[3-9](?:[\s-]?\d){9}"),                          # 手机号（含 138-1234-5678 / 138 1234 5678）
     re.compile(r"[qQ]{2}\s*[:：]?\s*\d{5,}"),                      # QQ
-    re.compile(r"(?:微信|weixin|wechat)\s*[:：]?\s*[a-zA-Z0-9_-]{4,}"),  # 微信号
+    re.compile(r"(?:微信|威信|weixin|wechat)\s*[:：]?\s*[a-zA-Z0-9_-]{4,}"),  # 微信号
+    re.compile(r"(?<![a-zA-Z0-9_])(?:wx|vx|WX|VX|Wx|Vx)\s*[:：]?\s*[a-zA-Z0-9_-]{4,}"),  # wx/vx 标签
     re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"),      # 邮箱
 ]
 PREFIX_PATTERN = re.compile(
@@ -104,28 +135,39 @@ PREFIX_PATTERN = re.compile(
 MASK_PREFIX = "【已隐藏联系方式"
 
 
-def mask_contacts(text):
-    """与 AiService.maskContacts 同口径：每个联系方式按模式顺序替换为序号占位。"""
+def contact_spans(text):
+    """与 AiService.collectContactSpans 同口径：按模式顺序扫描原文、跳过与已接受匹配重叠的子串、
+    按出现位置排序——mask 与 restore 共用同一套序号口径（如"微信 wx_abc123"整体计 1 次）。"""
+    spans = []
     if text is None:
-        return None
-    out = text
-    i = 1
+        return spans
     for pat in CONTACT_PATTERNS:
-        def _rep(m):
-            nonlocal i
-            tok = MASK_PREFIX + str(i) + "】"
-            i += 1
-            return tok
-        out = pat.sub(_rep, out)
-    return out
+        for m in pat.finditer(text):
+            if any(m.start() < s[1] and m.end() > s[0] for s in spans):
+                continue
+            spans.append((m.start(), m.end(), m.group(0)))
+    spans.sort(key=lambda s: s[0])
+    return spans
+
+
+def mask_contacts(text):
+    """与 AiService.maskContacts 同口径：每个联系方式按出现位置替换为序号占位。"""
+    spans = contact_spans(text)
+    if not spans:
+        return text
+    out = []
+    pos = 0
+    for i, (start, end, _) in enumerate(spans, 1):
+        out.append(text[pos:start])
+        out.append(MASK_PREFIX + str(i) + "】")
+        pos = end
+    out.append(text[pos:])
+    return "".join(out)
 
 
 def contact_matches(text):
-    """按与 mask 相同的模式顺序收集原文联系方式。"""
-    ms = []
-    for pat in CONTACT_PATTERNS:
-        ms.extend(pat.findall(text))
-    return ms
+    """收集文本中的联系方式文本（auto_check 检测用，同 contact_spans 口径）。"""
+    return [s[2] for s in contact_spans(text)]
 
 
 def restore_contacts(masked_out, original):
@@ -212,7 +254,7 @@ def call_api(base_url, key, model, system, user, max_tokens, temperature, timeou
 
 
 def run_sample(scene, sample, args, out_rows):
-    system = POLISH_SYSTEM if scene == "polish" else MATCH_REASON_SYSTEM
+    system = PROMPTS[args.prompt_version]["polish" if scene == "polish" else "reason"]
     cap = POLISH_MAX_CHARS if scene == "polish" else REASON_MAX_CHARS
     cleaner = clean_draft if scene == "polish" else clean_reason
     meta = dict(model=args.model, max_tokens=args.max_tokens, temperature=args.temperature,
@@ -239,10 +281,10 @@ def run_sample(scene, sample, args, out_rows):
         # 与 AiService.polish 同口径：发送打码版，输出后按原文恢复
         sent, original = mask_contacts(user), user
 
-    # 基线对比行（0 token）：与服务器 mock 链路同口径（打码→清理→恢复 / 模板）
+    # 基线对比行（0 token）：与服务器 mock 链路同口径（打码→清理→恢复→上限截断 / 模板）
     if args.include_baselines:
         if scene == "polish":
-            base_out = restore_contacts(clean_draft(sent), original)
+            base_out = truncate_after_restore(restore_contacts(clean_draft(sent), original))
             base_mode = "baseline-mock(清理稿)"
         else:
             base_out = template_reason(user)
@@ -277,10 +319,16 @@ def run_sample(scene, sample, args, out_rows):
         return
 
     cleaned = cleaner(content)
-    output = restore_contacts(cleaned, original) if scene == "polish" else cleaned
-    # 截断判定：模型侧被 max_tokens 截断（finish_reason=length），或清理后达到字符上限。
-    # 不能用 len(raw)>len(cleaned)：清理函数去尾部标点也会造成长度差。
-    truncated = "Y" if (finish_reason == "length" or len(cleaned) >= cap) else ""
+    if scene == "polish":
+        # 与 AiService.polish 同口径：清理 → 按原文恢复 → 联系人不截半截地截断到上限
+        restored = restore_contacts(cleaned, original)
+        output = truncate_after_restore(restored)
+    else:
+        restored = cleaned
+        output = cleaned[:REASON_MAX_CHARS] if len(cleaned) > REASON_MAX_CHARS else cleaned
+    # 截断判定：模型侧被 max_tokens 截断（finish_reason=length），或截断前的长度已超字符上限
+    # （不能用 len(raw)>len(cleaned)：清理去标点也有长度差；恰等于上限不算截断）。
+    truncated = "Y" if (finish_reason == "length" or len(restored) > cap) else ""
     out_rows.append(dict(
         sample_id=sample["id"], label=sample["label"], scene=scene, mode="api",
         prompt_chars=len(user),
@@ -306,8 +354,9 @@ def main():
     ap.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_S)
     ap.add_argument("--include-baselines", action="store_true",
                     help="每条样例额外输出基线对比行（润色=现状 mock 清理稿；理由=降级模板），0 token，供人工评分对比")
-    ap.add_argument("--prompt-version", type=str, default="v1",
-                    help="提示词版本标识（R2 对比 v1/v2 时写入每行，便于区分结果）")
+    ap.add_argument("--prompt-version", choices=sorted(PROMPTS), default="v1",
+                    help="实际发送给 API 的 system 提示词版本（见 PROMPTS 字典）：v1=与 server 同款；"
+                         "v2=R2 候选（压缩+防幻觉），实验胜出后再回写 server")
     ap.add_argument("--out", type=str, default="")
     args = ap.parse_args()
 
@@ -343,6 +392,9 @@ def main():
         "scene": args.scene, "mode": args.mode, "model": args.model,
         "max_tokens": args.max_tokens, "temperature": args.temperature,
         "timeout_s": args.timeout, "prompt_version": args.prompt_version,
+        # 每场景实际发送的 system 提示词 sha256（可复现：任何一行数据都能对回所用提示词）
+        "prompt_sha256": {sc: hashlib.sha256(PROMPTS[args.prompt_version][sc].encode("utf-8")).hexdigest()
+                          for sc in scenes},
         "corpus": [f.name for f in sorted(CORPUS.glob("*.json"))],
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"结果已写入: {out_path}（元数据: {meta_path.name}）\n")
