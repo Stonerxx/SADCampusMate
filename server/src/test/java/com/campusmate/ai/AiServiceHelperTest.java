@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -64,5 +65,36 @@ class AiServiceHelperTest {
         assertEquals("你们目标课程相同；技能匹配 3/4。", MockLlmClient.templateFromPrompt(prompt));
         assertEquals("匹配信息还不多，建议先看看课程和技能是否合适。",
                 MockLlmClient.templateFromPrompt("课程：数据库课程设计\n匹配事实："));
+    }
+
+    @Test
+    void maskContactsHidesPhoneQqWechatEmail() {
+        String in = "联系我 13812345678，或 QQ 12345678，微信 wx_abc123，邮箱 a@b.com";
+        String masked = AiService.maskContacts(in);
+
+        assertTrue(masked.contains("已隐藏联系方式"));
+        assertFalse(masked.contains("13812345678"));
+        assertFalse(masked.contains("12345678"));
+        assertFalse(masked.contains("wx_abc123"));
+        assertFalse(masked.contains("a@b.com"));
+    }
+
+    @Test
+    void restoreContactsPutsBackOriginalInEncounterOrder() {
+        String original = "微信 wx_abc123，电话 13812345678，邮箱 a@b.com";
+        String masked = AiService.maskContacts(original);
+        String restored = AiService.restoreContacts("你可以通过" + masked + " 联系我", original);
+
+        assertTrue(restored.contains("wx_abc123"));
+        assertTrue(restored.contains("13812345678"));
+        assertTrue(restored.contains("a@b.com"));
+        assertFalse(restored.contains("已隐藏联系方式"));
+    }
+
+    @Test
+    void restoreContactsKeepsPlaceholderWhenNoOriginalMatch() {
+        // 占位序号超出原文联系方式数 → 保留占位（不编造、不泄露）
+        assertEquals("联系【已隐藏联系方式3】即可",
+                AiService.restoreContacts("联系【已隐藏联系方式3】即可", "微信 wx_abc123"));
     }
 }

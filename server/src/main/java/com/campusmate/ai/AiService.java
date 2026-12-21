@@ -43,8 +43,11 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -116,17 +119,20 @@ public class AiService {
     /** 通用润色（03 §2.6）：/ai/polish。 */
     @Transactional
     public PolishResponse polish(long userId, PolishRequest req) {
-        String key = cacheKey(AiScene.POLISH, req.text());
+        // 隐私（AI-PRI-1，2026-12-21 修正）：发送前对联系方式打码；缓存 key/内容均为打码版
+        // （不同用户的相同草稿共享缓存），输出按请求方自己的原文恢复联系方式。
+        String masked = maskContacts(req.text());
+        String key = cacheKey(AiScene.POLISH, masked);
         // 缓存先于配额：缓存复用零成本，不占每日限额（AI-LAT-2）
         AiCache hit = findCache(key);
         if (hit != null) {
-            return new PolishResponse(hit.getOutputText(), sourceOf(hit.getModel()));
+            return new PolishResponse(restoreContacts(hit.getOutputText(), req.text()), sourceOf(hit.getModel()));
         }
         String lock = quotaLock(userId, AiScene.POLISH, props.ai().polishDailyLimit());
         try {
             String suggestion;
             try {
-                suggestion = cleanDraft(llm.complete(AiScene.POLISH, POLISH_SYSTEM, req.text()));
+                suggestion = cleanDraft(llm.complete(AiScene.POLISH, POLISH_SYSTEM, masked));
             } catch (LlmUnavailableException e) {
                 log.warn("AI 润色不可用，返回 503 scene=POLISH cause={}", e.getMessage());
                 recordUsage(userId, AiScene.POLISH, AiUsageStatus.FAILED, 0);
@@ -134,7 +140,7 @@ public class AiService {
             }
             recordUsage(userId, AiScene.POLISH, AiUsageStatus.USED, 0);
             saveCache(key, AiScene.POLISH, suggestion);
-            return new PolishResponse(suggestion, sourceOf(llm.model()));
+            return new PolishResponse(restoreContacts(suggestion, req.text()), sourceOf(llm.model()));
         } finally {
             aiUsageMapper.releaseLock(lock);
         }
@@ -266,6 +272,57 @@ public class AiService {
     }
 
     // ============================== 文案工具（包内可见，供测试与 MockLlmClient 复用） ==============================
+
+    /** 联系方式识别模式（AI-PRI-1）：手机号 / QQ / 微信 / 邮箱。 */
+    static final List<Pattern> CONTACT_PATTERNS = List.of(
+            Pattern.compile("1[3-9]\\d{9}"),
+            Pattern.compile("[qQ]{2}\\s*[:：]?\\s*\\d{5,}"),
+            Pattern.compile("(?:微信|weixin|wechat)\\s*[:：]?\\s*[a-zA-Z0-9_-]{4,}"),
+            Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}")
+    );
+    static final String MASK_PREFIX = "【已隐藏联系方式";
+
+    /** 发送 LLM 前打码：每个联系方式替换为序号占位（【已隐藏联系方式N】）。 */
+    static String maskContacts(String text) {
+        if (text == null) {
+            return null;
+        }
+        String out = text;
+        int i = 1;
+        for (Pattern p : CONTACT_PATTERNS) {
+            Matcher m = p.matcher(out);
+            StringBuffer sb = new StringBuffer();
+            while (m.find()) {
+                m.appendReplacement(sb, Matcher.quoteReplacement(MASK_PREFIX + (i++) + "】"));
+            }
+            m.appendTail(sb);
+            out = sb.toString();
+        }
+        return out;
+    }
+
+    /** 按请求方自己的原文恢复占位（缓存共享打码版，恢复只发生在本地，LLM 永不见原文联系方式）。 */
+    static String restoreContacts(String maskedOutput, String original) {
+        if (maskedOutput == null || original == null) {
+            return maskedOutput;
+        }
+        List<String> contacts = new ArrayList<>();
+        for (Pattern p : CONTACT_PATTERNS) {
+            Matcher m = p.matcher(original);
+            while (m.find()) {
+                contacts.add(m.group());
+            }
+        }
+        Matcher m = Pattern.compile("【已隐藏联系方式(\\d+)】").matcher(maskedOutput);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            int idx = Integer.parseInt(m.group(1)) - 1;
+            String replacement = idx >= 0 && idx < contacts.size() ? contacts.get(idx) : m.group();
+            m.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
 
     /** 缓存 key：sha256(scene + 输入)，64 位 hex（03 §8.3）。 */
     static String cacheKey(AiScene scene, String input) {

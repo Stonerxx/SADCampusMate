@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""SADCampusMate AI 使用 POC —— 解析本地 Claude Code 会话记录（jsonl），统计 token 消耗与浪费点。
+"""AI 工具使用反思数据 —— 解析本地 Claude Code 会话记录（jsonl），统计 AI 辅助开发的 token 消耗与浪费点。
 
-用途：为「AI 辅助开发实践报告 / 答辩」提供可复现的定量数据。
-用法: python analyze_tokens.py [transcript.jsonl ...]
-默认扫描 ~/.claude/projects/C--Users-LENOVO-Desktop-camspus-SADCampusMate/*.jsonl
+注意：这是「AI 开发工具使用反思」（Assignment 3 Artifact 6/8）的统计工具，
+不是产品内 AI 应用（润色/推荐理由）的 POC runner——后者见 ai-poc/run_experiment.py。
+
+用法:
+  python analyze_tokens.py                     # 自动发现 ~/.claude/projects 下与当前仓库同名的会话目录
+  python analyze_tokens.py --dir <目录>         # 指定会话目录
+  python analyze_tokens.py <file.jsonl> ...    # 直接指定记录文件
 
 输出:
   1) 每会话 token 汇总（input/cache_creation/cache_read/output/thinking、API 调用数、峰值上下文）
@@ -12,17 +16,27 @@
   3) 工具调用分布
   4) 浪费点清单：最大的 tool_result（进入上下文后会被后续请求重复计费）、同一文件重复 Read
 """
+import argparse
 import json
 import os
 import sys
 from collections import Counter, defaultdict
 
-DEFAULT_DIR = os.path.join(
-    os.path.expanduser("~"), ".claude", "projects",
-    "C--Users-LENOVO-Desktop-camspus-SADCampusMate",
-)
-
 KB = 1024
+
+
+def default_dir():
+    """会话目录自动发现：优先旧固定目录；否则在 ~/.claude/projects 下找与当前仓库同名的目录。"""
+    projects = os.path.join(os.path.expanduser("~"), ".claude", "projects")
+    if not os.path.isdir(projects):
+        return None
+    fixed = os.path.join(projects, "C--Users-LENOVO-Desktop-camspus-SADCampusMate")
+    if os.path.isdir(fixed):
+        return fixed
+    repo = os.path.basename(os.getcwd())
+    matches = [os.path.join(projects, d) for d in os.listdir(projects)
+               if repo.lower() in d.lower() and os.path.isdir(os.path.join(projects, d))]
+    return matches[0] if len(matches) == 1 else None
 
 
 def iter_lines(path):
@@ -192,22 +206,28 @@ def report(sessions):
 
     # 长 prompt
     print("\n最长的人类输入 (top 5):")
-    for sz, prev in sorted([(sz, pv, s["path"]) for s in sessions for sz, pv in s["big_prompts"]],
-                           reverse=True)[:5]:
-        print(f"  {sz/KB:5.1f} KB  {prev}")
+    for sz, prev, sess in sorted([(sz, pv, s["path"]) for s in sessions for sz, pv in s["big_prompts"]],
+                                 reverse=True)[:5]:
+        print(f"  {sz/KB:5.1f} KB  {prev}   (会话 {sess})")
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    args = sys.argv[1:]
-    if args:
-        paths = args
+    ap = argparse.ArgumentParser(description="解析本地 Claude Code 会话记录，统计 token 消耗与浪费点")
+    ap.add_argument("--dir", help="会话目录（默认自动发现 ~/.claude/projects 下与当前仓库同名的目录）")
+    ap.add_argument("files", nargs="*", help="直接指定 jsonl 记录文件")
+    args = ap.parse_args()
+
+    if args.files:
+        paths = args.files
     else:
-        paths = sorted(glob_paths := [os.path.join(DEFAULT_DIR, f)
-                                      for f in os.listdir(DEFAULT_DIR)
-                                      if f.endswith(".jsonl")])
-        if not glob_paths:
-            print(f"未找到会话记录: {DEFAULT_DIR}")
+        d = args.dir or default_dir()
+        if not d or not os.path.isdir(d):
+            print("未找到会话记录目录。请用 --dir <目录> 指定，或先在本仓库会话中运行过 Claude Code。")
+            return 1
+        paths = sorted(os.path.join(d, f) for f in os.listdir(d) if f.endswith(".jsonl"))
+        if not paths:
+            print(f"目录中没有 .jsonl 会话记录: {d}")
             return 1
     sessions = [analyze(p) for p in paths]
     report(sessions)
