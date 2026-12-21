@@ -1,0 +1,55 @@
+{
+  "scene": "MATCH_REASON",
+  "description": "推荐理由语料：5 组匹配事实。expect_llm=false 的样例在服务器上不调 LLM 直接走模板（AiService.matchReason 的 0 成本路径，A3），runner 同样跳过 API 调用。facts 对应 MatchFactDTO.detail 的正向事实文本。",
+  "samples": [
+    {
+      "id": "M01",
+      "label": "无正向事实（应走模板，0 token）",
+      "course_name": "数据结构",
+      "role_requirements": "会 Java，有项目经验",
+      "expected_role": "后端",
+      "facts": [],
+      "expect_llm": false
+    },
+    {
+      "id": "M02",
+      "label": "1 条正向事实",
+      "course_name": "软件工程",
+      "role_requirements": "熟悉需求分析与 UML 建模",
+      "expected_role": "产品/文档",
+      "facts": ["课程匹配：你们都在《软件工程》课程中做过需求分析"],
+      "expect_llm": true
+    },
+    {
+      "id": "M03",
+      "label": "多条正向事实（课程+技能+时间）",
+      "course_name": "数据库系统",
+      "role_requirements": "熟悉 MySQL，能写存储过程",
+      "expected_role": "后端",
+      "facts": [
+        "课程匹配：你们都在《数据库系统》课程中获得优秀",
+        "技能匹配：你的 MySQL 经验符合角色需求",
+        "时间匹配：你们的上课时间重叠较少，周末均有空余"
+      ],
+      "expect_llm": true
+    },
+    {
+      "id": "M04",
+      "label": "课程名缺失（course_name 为 null）",
+      "course_name": null,
+      "role_requirements": "会 C++，参加过 ACM 或类似训练",
+      "expected_role": "算法",
+      "facts": ["技能匹配：你的 C++ 经历符合角色需求"],
+      "expect_llm": true
+    },
+    {
+      "id": "M05",
+      "label": "角色字段未填写",
+      "course_name": "人工智能导论",
+      "role_requirements": null,
+      "expected_role": null,
+      "facts": ["课程匹配：你们都在《人工智能导论》课程中做过小组项目"],
+      "expect_llm": true
+    }
+  ]
+}

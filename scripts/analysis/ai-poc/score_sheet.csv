@@ -1,0 +1,2 @@
+round,sample_id,rater,semantic,no_hallucination,grammar,format,efficiency,note
+R0,P01,示例,2,2,2,2,2,每维 0-2 分，评分标准见 docs/experiments/ai-poc-plan.md §5；至少 2 人评分取平均
