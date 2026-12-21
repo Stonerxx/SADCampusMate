@@ -72,7 +72,8 @@ class AiServiceTest {
     @Test
     void polishSendsMaskedDraftAndRestoresForRequester() throws Exception {
         // 假 LLM 返回占位符（模拟模型原样保留占位）；占位序号按原文出现位置：
-        // #1=手机号、#2=vx: abc12345、#3=微信 wx_abc123、#4=邮箱、#5=QQ
+        // #1=手机号、#2=vx: abc12345、#3=微信 wx_abc123、#4=邮箱、#5=QQ、
+        // #6=WeChat、#7=Weixin、#8-#10=邮箱
         try (FakeHttpServer server = new FakeHttpServer(List.of(new FakeHttpServer.Response(
                 "200 OK", "{\"choices\":[{\"message\":{\"content\":"
                 + "\"请通过【已隐藏联系方式2】或【已隐藏联系方式1】联系我\"}}]}")))) {
@@ -80,7 +81,9 @@ class AiServiceTest {
             // 命名锁成功、当日用量 0（selectCount 默认 0）、无缓存命中（selectOne 默认 null）
             when(aiUsageMapper.getLock(anyString(), anyInt())).thenReturn(1);
 
-            String original = "电话 138-1234-5678，vx: abc12345，微信 wx_abc123，邮箱 a@b.com，QQ 12345678";
+            String original = "电话 138-1234-5678，vx: abc12345，微信 wx_abc123，邮箱 a@b.com，"
+                    + "QQ 12345678，WeChat: abc67890，Weixin: xyz12345，"
+                    + "邮箱 abc13812345678@qq.com，邮箱 qq12345@example.com，邮箱 wx_abc123@example.com";
             PolishResponse resp = service.polish(1L, new PolishRequest(original));
 
             assertTrue(server.awaitAllServed(2000), "假服务器应收到 1 个请求");
@@ -92,6 +95,13 @@ class AiServiceTest {
             assertFalse(body.contains("wx_abc123"));
             assertFalse(body.contains("a@b.com"));
             assertFalse(body.contains("12345678"));
+            assertFalse(body.contains("abc67890"));
+            assertFalse(body.contains("xyz12345"));
+            assertFalse(body.contains("abc13812345678@qq.com"));
+            assertFalse(body.contains("qq12345@example.com"));
+            assertFalse(body.contains("wx_abc123@example.com"));
+            assertFalse(body.contains("qq.com"));
+            assertFalse(body.contains("example.com"));
             assertTrue(body.contains("已隐藏联系方式"), "请求体应为打码版: " + body);
             // 响应按请求方原文恢复占位
             assertEquals("请通过vx: abc12345或138-1234-5678联系我", resp.suggestion());

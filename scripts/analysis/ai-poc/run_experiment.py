@@ -121,11 +121,11 @@ def estimate_tokens(text):
 # ===== 效果自动检查（不花钱的维度，脚本做；语义类仍靠人工评分表） =====
 
 CONTACT_PATTERNS = [
+    re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"),      # 邮箱优先，避免邮箱本地部分被其他规则抢先局部匹配
     re.compile(r"1[3-9](?:[\s-]?\d){9}"),                          # 手机号（含 138-1234-5678 / 138 1234 5678）
     re.compile(r"[qQ]{2}\s*[:：]?\s*\d{5,}"),                      # QQ
-    re.compile(r"(?:微信|威信|weixin|wechat)\s*[:：]?\s*[a-zA-Z0-9_-]{4,}"),  # 微信号
-    re.compile(r"(?<![a-zA-Z0-9_])(?:wx|vx|WX|VX|Wx|Vx)\s*[:：]?\s*[a-zA-Z0-9_-]{4,}"),  # wx/vx 标签
-    re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"),      # 邮箱
+    re.compile(r"(?:微信|威信|weixin|wechat)\s*[:：]?\s*[a-zA-Z0-9_-]{4,}", re.IGNORECASE),  # 微信号
+    re.compile(r"(?<![a-zA-Z0-9_])(?:wx|vx)\s*[:：]?\s*[a-zA-Z0-9_-]{4,}", re.IGNORECASE),  # wx/vx 标签
 ]
 PREFIX_PATTERN = re.compile(
     r"^(好的|没问题|可以|当然可以|以下是|以下为|润色后(的文本)?|改写后|这里是|为你)["
@@ -191,14 +191,10 @@ def auto_check(scene, output, input_text):
     - 带前缀：cleanDraft/cleanReason 不清前缀，常见"好的/以下"等敷衍前缀。
     - 超限：清理后仍超字数上限。"""
     tags = []
-    in_contacts = set()
-    for pat in CONTACT_PATTERNS:
-        in_contacts.update(pat.findall(input_text))
+    in_contacts = set(contact_matches(input_text))
     if in_contacts:
         tags.append("输入含联系方式(已打码发送)")
-    out_contacts = set()
-    for pat in CONTACT_PATTERNS:
-        out_contacts.update(pat.findall(output))
+    out_contacts = set(contact_matches(output))
     added = out_contacts - in_contacts
     if scene == "polish":
         if added:

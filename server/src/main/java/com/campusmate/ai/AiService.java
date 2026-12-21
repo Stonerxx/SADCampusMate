@@ -273,16 +273,17 @@ public class AiService {
 
     // ============================== 文案工具（包内可见，供测试与 MockLlmClient 复用） ==============================
 
-    /** 联系方式识别模式（AI-PRI-1）：手机号 / QQ / 微信 / 邮箱。
-     *  手机号覆盖分隔符写法（138-1234-5678 / 138 1234 5678）；微信标签覆盖微信/威信/weixin/wechat/wx/vx。
+    /** 联系方式识别模式（AI-PRI-1）：邮箱 / 手机号 / QQ / 微信。
+     *  邮箱优先匹配，避免邮箱本地部分里的手机号/QQ/微信先被截走、只留下部分邮箱。
+     *  手机号覆盖分隔符写法（138-1234-5678 / 138 1234 5678）；微信标签覆盖微信/威信/weixin/wechat/wx/vx（英文不区分大小写）。
      *  宁多打码（误伤代价=联系方式被隐藏，安全侧）勿漏打码（漏掉=原文外发）。 */
     static final List<Pattern> CONTACT_PATTERNS = List.of(
+            Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}"),
             Pattern.compile("1[3-9](?:[\\s-]?\\d){9}"),
             Pattern.compile("[qQ]{2}\\s*[:：]?\\s*\\d{5,}"),
-            Pattern.compile("(?:微信|威信|weixin|wechat)\\s*[:：]?\\s*[a-zA-Z0-9_-]{4,}"),
+            Pattern.compile("(?i)(?:微信|威信|weixin|wechat)\\s*[:：]?\\s*[a-zA-Z0-9_-]{4,}"),
             // wx/vx 标签短、易误伤英文，用词边界约束（前一个字符不能是字母/数字/下划线）
-            Pattern.compile("(?<![a-zA-Z0-9_])(?:wx|vx|WX|VX|Wx|Vx)\\s*[:：]?\\s*[a-zA-Z0-9_-]{4,}"),
-            Pattern.compile("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}")
+            Pattern.compile("(?i)(?<![a-zA-Z0-9_])(?:wx|vx)\\s*[:：]?\\s*[a-zA-Z0-9_-]{4,}")
     );
     static final String MASK_PREFIX = "【已隐藏联系方式";
 

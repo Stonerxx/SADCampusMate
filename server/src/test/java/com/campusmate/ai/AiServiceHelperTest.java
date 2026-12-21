@@ -148,4 +148,22 @@ class AiServiceHelperTest {
         // 无联系方式超限 → 普通截断
         assertEquals("a".repeat(1000), AiService.truncateKeepingContacts("a".repeat(1500), 1000));
     }
+
+    @Test
+    void maskContactsCoversCaseInsensitiveLabelsAndEmailOverlaps() {
+        // PR #6 二轮 review：英文微信标签大小写、邮箱本地部分含手机号/QQ/微信时都要整体打码
+        String in = "WeChat: abc12345，Weixin: abc67890，wX: xyz12345，vX: xyz67890，"
+                + "邮箱 abc13812345678@qq.com，qq12345@example.com，wx_abc123@example.com";
+        String masked = AiService.maskContacts(in);
+
+        for (String raw : List.of("abc12345", "abc67890", "xyz12345", "xyz67890",
+                "abc13812345678@qq.com", "qq12345@example.com", "wx_abc123@example.com")) {
+            assertFalse(masked.contains(raw), "应打码: " + raw);
+        }
+        assertFalse(masked.contains("qq.com"));
+        assertFalse(masked.contains("example.com"));
+        assertTrue(masked.contains("已隐藏联系方式"));
+        // 序号与恢复共用同一套 span；完整邮箱恢复为原文，不留下 @域名 尾巴
+        assertEquals(in, AiService.restoreContacts(masked, in));
+    }
 }
