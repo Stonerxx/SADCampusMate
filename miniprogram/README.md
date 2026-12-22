@@ -1,7 +1,8 @@
-# CampusMate 小程序（前端 A 骨架）
+# CampusMate 微信小程序
 
-> 负责：孙铭坤（前端 A） · 范围：首页 / 搜索筛选 / 发布招募帖 / 发布求组帖 / 帖子详情 / 申请加入
-> 状态：Mock 可跑；真实后端只接了登录、个人资料、课程目录（赵恩泽已完成），帖子接口待后端补。
+首页、搜索筛选、发布和详情由前端 A 负责。个人中心、组队管理、消息和课程导入由前端 B 负责。默认使用 Mock 数据，切换到 `local` 可连接本地后端。
+
+在仓库根目录使用 Node.js 18 或以上运行 `node scripts/smoke/frontend-b.js`。脚本模拟微信 API 和网络响应，不需要启动数据库。真实接口联调按下方步骤进行。
 
 ## 1. 在微信开发者工具里打开
 
@@ -39,6 +40,8 @@ docker compose up -d mysql
 
 # 2. 起后端（需要 Maven；也可以在 IDEA 里跑 CampusMateApplication）
 cd server
+# 首次运行时复制模板，已有本地配置请保留
+cp -n src/main/resources/application-local.yml.example src/main/resources/application-local.yml
 mvn spring-boot:run
 ```
 
@@ -51,26 +54,26 @@ mvn spring-boot:run
 | 首页 | `pages/home/home` | 双信息流（招募团队 / 找团队）、搜索、筛选、卡片 |
 | 详情 | `pages/post-detail/post-detail` | 帖子详情、匹配分析、联系方式锁定、申请加入弹层 |
 | 发布 | `pages/post-create/post-create` | 招募帖 / 求组帖表单、技能标签、时间片、有效期 |
-| 消息 | `pages/messages/messages` | 占位，前端 B 接入 |
-| 我的 | `pages/me/me` | 登录态占位，前端 B 接入 |
+| 消息 | `pages/messages/messages` | 未读计数、全部已读、消息跳转、订阅管理 |
+| 我的 | `pages/me/me` | 个人资料、组队记录、课程管理员入口 |
+| 资料与隐私 | `pages/profile/profile` | 年级选择、技能标签、联系方式及可见性 |
+| 我的帖子 | `pages/my-posts/my-posts` | 暂停、恢复、延期、关闭、解散及队友入口 |
+| 收到的入队申请 | `pages/received/received` | 按招募帖汇总待审核数量 |
+| 申请与邀请 | `pages/records/records` | 审批、接受、拒绝、退出及历史记录 |
+| 邀请同学 | `pages/invite/invite` | 选择候选人并发送邀请 |
+| 查看队友 | `pages/team/team` | 查看当前成员授权公开的联系方式 |
+| 课程导入 | `pages/course-import/course-import` | 管理员上传 CSV、查看导入历史 |
 
-## 4. 已对齐的后端契约
+## 4. 接口与联调
 
-只用了赵恩泽已实现的接口：
+接口由 `services/api.js` 统一调用，路径和权限见 [接口设计](../docs/design/03-api-permissions-events.md)。本地联调可切换开发账号，依次验证发布、申请、审批、查看队友和退队。确认前和退队后，联系方式接口应拒绝访问。
 
-- `POST /api/v1/auth/login`、`/auth/refresh`、`/auth/logout`
-- `GET/PATCH /api/v1/me`、`PUT /me/skills`、`GET/PUT /me/contact`
-- `GET /api/v1/courses`
+## 5. 已知限制
 
-帖子/申请/邀请接口后端还没实现，当前走 `services/mock.js`。接口就绪后，把 `config.mode` 改成 `local`，并确认 `services/api.js` 里的路径与 `docs/design/03-api-permissions-events.md` 一致。
-
-## 5. 已知限制 / 下一步
-
-- 未接 Vant Weapp，先用原生组件，避免 npm 构建阻塞；后续按需引入。
-- 消息、个人中心、我的帖子、申请审核、邀请处理由前端 B 负责，当前是占位页。
-- 发布/申请在真实模式下会 404（后端未实现），Mock 模式可完整体验。
-- 匹配分数/理由是前端 mock 的规则计算，只用于 UI 演示；正式算法见 `docs/design/03` §8。
-- `project.private.config.json` 已 gitignore，不要提交本地私有配置。
+- 个人默认可用时间和单条已读消息移除仅在 Mock 模式开放。真实模式的发帖时段由用户单独填写。
+- 申请审核依赖后端返回申请人技能和匹配度。当前申请列表的技能为空，尚未提供匹配分。
+- 本地微信推送使用模拟服务，真机订阅需正式 AppID 和模板。Mock 课程导入仅返回演示结果，CSV 解析需连接后端。
+- 不要提交个人测试 AppID、联调模式切换或本地私有配置。
 
 ## 6. 目录
 
@@ -82,12 +85,15 @@ miniprogram/
 ├─ services/
 │  ├─ api.js              # 登录、课程、帖子、申请
 │  ├─ auth.js             # 登录态
+│  ├─ account-mock.js     # 个人中心和组队业务模拟数据
 │  └─ mock.js             # 演示数据 + mock 匹配
 ├─ utils/format.js        # 时间/状态/标签格式化
 └─ pages/
    ├─ home/
    ├─ post-detail/
    ├─ post-create/
-   ├─ messages/           # 占位（前端 B）
-   └─ me/                 # 占位（前端 B）
+   ├─ messages/
+   ├─ me/、profile/
+   ├─ my-posts/、received/、records/
+   └─ invite/、team/、course-import/
 ```
