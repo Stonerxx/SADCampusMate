@@ -6,6 +6,8 @@ import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -14,7 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 极简假 HTTP 服务器（测试专用）：按顺序应答一组固定响应，可统计请求数。
+ * 极简假 HTTP 服务器（测试专用）：按顺序应答一组固定响应，可统计请求数、捕获请求体。
  * 用于 RealLlmClient / RealWechatPushClient 的协议级测试，不依赖真实网络。
  */
 public class FakeHttpServer implements AutoCloseable {
@@ -29,6 +31,7 @@ public class FakeHttpServer implements AutoCloseable {
     private final ExecutorService executor;
     private final List<Response> responses;
     private final AtomicInteger requestCount = new AtomicInteger();
+    private final List<String> requestBodies = Collections.synchronizedList(new ArrayList<>());
     private final CountDownLatch served;
 
     public FakeHttpServer(List<Response> responses) throws IOException {
@@ -45,7 +48,7 @@ public class FakeHttpServer implements AutoCloseable {
                 for (Response response : this.responses) {
                     boolean handled = false;
                     try (Socket socket = server.accept()) {
-                        drainRequest(socket.getInputStream());
+                        requestBodies.add(drainRequest(socket.getInputStream()));
                         requestCount.incrementAndGet();
                         if (response.delayMs() > 0) {
                             Thread.sleep(response.delayMs());
@@ -85,12 +88,19 @@ public class FakeHttpServer implements AutoCloseable {
         return requestCount.get();
     }
 
+    /** 按到达顺序返回各请求体（UTF-8 解码），供断言"实际发出去的内容"。 */
+    public List<String> requestBodies() {
+        synchronized (requestBodies) {
+            return List.copyOf(requestBodies);
+        }
+    }
+
     /** 等待全部预设响应被处理（有超时保护）。 */
     public boolean awaitAllServed(long millis) throws InterruptedException {
         return served.await(millis, TimeUnit.MILLISECONDS);
     }
 
-    private static void drainRequest(InputStream in) throws IOException {
+    private static String drainRequest(InputStream in) throws IOException {
         StringBuilder headers = new StringBuilder();
         int contentLength = 0;
         int b;
@@ -105,9 +115,11 @@ public class FakeHttpServer implements AutoCloseable {
                 break;
             }
         }
+        byte[] body = new byte[contentLength];
         for (int i = 0; i < contentLength; i++) {
-            in.read();
+            body[i] = (byte) in.read();
         }
+        return new String(body, StandardCharsets.UTF_8);
     }
 
     @Override

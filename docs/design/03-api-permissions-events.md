@@ -144,6 +144,7 @@
 - 模式（`app.ai.mock`）：`true`（默认）完全离线——润色返回清理稿（`source=MOCK`）、推荐理由返回模板句式（`reasonSource=TEMPLATE`），仍完整走配额/缓存/计量链路，适合本地与演示；`false` 走 OpenAI 兼容 `chat/completions`（`AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`），超时 `AI_TIMEOUT`（默认 3s，AI-LAT-1）。
 - 降级（AI-LAT-3）：推荐理由 LLM 失败 → 模板文案（`TEMPLATE`）；润色无模板可降 → 503 `LLM_UNAVAILABLE`。
 - 隐私：只发送用户草稿与匿名化匹配事实（AI-PRI-1）；提示词固定模板（AI-PRI-2）；日志不含请求/响应内容（AI-PRI-3）。
+- 隐私修正（2026-12-21，POC 语料 P05 审查发现）：润色发送前对联系方式**打码**（手机号/QQ/微信/邮箱 → `【已隐藏联系方式N】`），缓存 key/内容均为打码版，输出按请求方原文**恢复**；LLM 永不见原文联系方式（`AiService.maskContacts`/`restoreContacts`）。
 
 ### 2.9 实现增量（2026-12-18，订阅消息切片）
 
