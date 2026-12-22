@@ -61,6 +61,8 @@ Page({
 
   onShow() {
     const app = getApp();
+    if (app.globalData.user) this.refreshBadge();
+    else if (!auth.getUser() && this.data.user) this.setData({ user: null, userInitial: '?' });
     if (app.globalData.feedDirty) {
       app.globalData.feedDirty = false;
       if (app.globalData.resetFeedFilters) {
@@ -78,7 +80,7 @@ Page({
       }
       this.loadFeed();
     }
-    if (app.globalData.user && !this.data.user) {
+    if (app.globalData.user && app.globalData.user !== this.data.user) {
       this.setData({
         user: app.globalData.user,
         userInitial: fmt.avatarText(app.globalData.user.nickname)
@@ -86,10 +88,19 @@ Page({
     }
   },
 
+  refreshBadge() {
+    api.account('/messages/unread-count').then(({ unread }) => {
+      if (!auth.getUser()) return;
+      if (unread) wx.setTabBarBadge({ index: 1, text: unread > 99 ? '99+' : String(unread) });
+      else wx.removeTabBarBadge({ index: 1 });
+    }).catch(() => {}); // 消息计数失败不影响首页
+  },
+
   loadUser() {
     auth
       .ensureLogin()
       .then((user) => {
+        this.refreshBadge();
         this.setData({
           user: user,
           userInitial: fmt.avatarText(user && user.nickname)

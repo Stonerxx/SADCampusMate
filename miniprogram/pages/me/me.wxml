@@ -12,6 +12,13 @@
     <view class="panel">
       <view class="line" wx:for="{{entries}}" wx:key="index" bindtap="open" data-path="{{item[1]}}">{{item[0]}}<text class="muted">›</text></view>
     </view>
+    <view class="panel" wx:if="{{user.role === 'ADMIN'}}">
+      <view class="head">课程管理</view>
+      <view class="hint">课程管理员 · 兼具学生功能，仅查看本人的组队消息。</view>
+      <view class="line" data-path="course-import" bindtap="open">课程目录导入<text class="muted">›</text></view>
+    </view>
+    <button wx:if="{{demo}}" class="large" bindtap="demoRole">模拟模式 · {{user.role === 'ADMIN' ? '移除' : '添加'}}课程管理权限</button>
+    <view class="hint" wx:if="{{demo}}">仅改变当前账号权限，个人帖子和消息会保留。</view>
     <button class="large secondary" bindtap="logout" disabled="{{busy}}">退出登录</button>
   </block>
   <button wx:else loading="{{busy}}" bindtap="onShow">重新登录</button>

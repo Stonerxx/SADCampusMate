@@ -1,0 +1,21 @@
+<view class="desk">
+  <block wx:if="{{allowed}}">
+    <view class="panel">
+      <view class="head">导入课程目录</view>
+      <view class="hint">UTF-8 CSV · 最大 2 MB。按顺序填写课程代码、课程名称、学年、学期，可附加目标年级和专业。</view>
+      <view wx:if="{{demo}}" class="hint">模拟模式仅演示导入结果，不写入课程目录。</view>
+      <button class="large" bindtap="choose" disabled="{{busy}}">{{file ? file.name : '从微信聊天记录选择 CSV'}}</button>
+      <button class="large solid" bindtap="upload" loading="{{busy}}" disabled="{{busy || !file}}">开始导入</button>
+    </view>
+    <view class="panel" wx:if="{{result}}">
+      <view class="between"><text>新增 {{result.insertedRows}}</text><text>跳过 {{result.skippedRows}}</text><text>错误 {{result.errorRows}}</text></view>
+      <view class="line" wx:for="{{result.errors}}" wx:key="row">第 {{item.row}} 行 · {{item.message}}</view>
+    </view>
+    <view class="panel"><view class="head">导入历史</view>
+      <view wx:for="{{history}}" wx:key="id" class="hint">{{item.fileName}} · {{item.date}}<view>新增 {{item.insertedRows}} / 跳过 {{item.skippedRows}} / 错误 {{item.errorRows}}</view></view>
+      <view class="hint" wx:if="{{!history.length}}">暂无记录</view>
+    </view>
+  </block>
+  <view wx:else class="empty">{{busy ? '验证身份中…' : '仅课程管理员可访问'}}</view>
+  <view class="hint">{{error}}</view>
+</view>
