@@ -346,7 +346,8 @@ function matchForTeam(post) {
     {
       code: 'TIME_OVERLAP',
       weight: timeScore,
-      detail: overlapTimes.length
+      detail: !currentUser.timeSlots.length || !(post.timeSlots || []).length
+        ? '未提供时间，暂不比较' : overlapTimes.length
         ? '可用时间有 ' + overlapTimes.length + ' 个交集'
         : '可用时间暂无交集'
     },
@@ -472,7 +473,7 @@ function getTeamPost(id) {
     post.memberCount < post.capacity &&
     new Date(post.deadline).getTime() > Date.now() &&
     !isAuthor &&
-    !applied;
+    !applied && !accountMock.hasRelationship(post.id);
 
   return delay().then(function () {
     return Object.assign({}, decorateTeam(post), {
@@ -641,6 +642,9 @@ function applyToTeam(id, payload) {
   if (!post) {
     return Promise.reject({ code: 'NOT_FOUND', message: '帖子不存在' });
   }
+  if (accountMock.hasRelationship(post.id)) {
+    return Promise.reject({ code: 'CONFLICT', message: '已有待处理邀请或已加入团队' });
+  }
   if (appliedTeamPostIds.has(post.id)) {
     return Promise.reject({
       code: 'DUPLICATE_APPLICATION',
@@ -648,6 +652,7 @@ function applyToTeam(id, payload) {
     });
   }
   appliedTeamPostIds.add(post.id);
+  accountMock.recordApplication(post, payload);
   return delay().then(function () {
     return {
       id: nextId++,
@@ -707,3 +712,7 @@ module.exports = {
   getMe: getMe,
   polishIntro: polishIntro
 };
+
+const accountMock = require('./account-mock')(currentUser, teamPosts, seekPosts, courses, fmt);
+module.exports.account = accountMock.account;
+module.exports.importCourses = accountMock.importCourses;

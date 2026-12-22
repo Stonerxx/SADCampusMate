@@ -68,7 +68,7 @@ function cloudRequest(path, method, data, header) {
       path: config.cloud.apiPrefix + path,
       method: method,
       data: data,
-      header: header,
+      header: Object.assign({ 'X-WX-SERVICE': config.cloud.service }, header),
       success: resolve,
       fail: function (err) {
         reject(makeError('NETWORK_ERROR', err.errMsg || '网络异常，请稍后重试'));
@@ -235,4 +235,29 @@ module.exports = {
   createSeekPost: createSeekPost,
   applyToTeam: applyToTeam,
   polishIntro: polishIntro
+};
+
+// 个人中心与组队业务共用原有认证、刷新及错误处理。
+module.exports.account = function (path, method = 'GET', data) {
+  if (config.mode === 'mock') return mock.account(path, method, data);
+  if (method === 'GET') return request(path + buildQuery(data));
+  return request(path, { method, data });
+};
+
+module.exports.importCourses = async function (file) {
+  if (config.mode === 'mock') return mock.importCourses(file);
+  const bytes = await new Promise((resolve, reject) => wx.getFileSystemManager().readFile({
+    filePath: file.path, success: res => resolve(new Uint8Array(res.data)), fail: reject
+  }));
+  if (bytes.length > 2097152) throw new Error('文件超过 2 MB');
+  const boundary = 'CampusMate' + Date.now();
+  const fileName = encodeURIComponent(file.name || 'courses.csv');
+  const start = '--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="' + fileName + '"\r\nContent-Type: text/csv\r\n\r\n';
+  const end = '\r\n--' + boundary + '--\r\n';
+  const body = new Uint8Array(start.length + bytes.length + end.length);
+  body.set(start.split('').map(c => c.charCodeAt(0)));
+  body.set(bytes, start.length);
+  body.set(end.split('').map(c => c.charCodeAt(0)), start.length + bytes.length);
+  return request('/admin/courses/import', { method: 'POST', data: body.buffer,
+    header: { 'Content-Type': 'multipart/form-data; boundary=' + boundary } });
 };

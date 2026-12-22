@@ -1,0 +1,21 @@
+<view class="desk">
+  <view class="tabs"><button wx:for="{{tabs}}" wx:key="*this" class="{{tab === index ? 'solid' : ''}}" data-tab="{{index}}" bindtap="tab">{{item}}</button></view>
+  <view class="panel" wx:for="{{posts}}" wx:key="key" wx:for-index="i">
+    <view bindtap="show" data-i="{{i}}">
+      <view class="between"><text class="tag">{{item.team ? '招募' : '求组'}} · {{item.course.name}}</text><text class="{{item.ended ? 'tag inactive' : 'state'}}">{{item.label}}</text></view>
+      <view class="head">{{item.title}} ›</view>
+      <view class="hint">{{item.team ? item.memberCount + '/' + item.capacity + ' 人 · ' : ''}}有效期至 {{item.date}}</view>
+    </view>
+    <view class="actions shortcuts" wx:if="{{item.team}}">
+      <button data-i="{{i}}" data-action="review" bindtap="act" class="btn btn--small btn--primary">审核申请</button>
+      <button wx:if="{{!item.ended}}" data-i="{{i}}" data-action="members" bindtap="act" class="btn btn--small btn--ghost">查看队友</button>
+      <button class="disclosure" aria-label="{{expanded === item.key ? '收起更多操作' : '展开更多操作'}}" data-i="{{i}}" data-action="more" bindtap="act">{{expanded === item.key ? '收起' : '更多'}}<view class="arrow {{expanded === item.key ? 'up' : ''}}"></view></button>
+    </view>
+    <view class="operations {{item.team ? 'extended' : ''}}" wx:if="{{!item.team || expanded === item.key}}">
+      <picker wx:if="{{item.active}}" mode="date" start="{{item.start}}" value="{{item.start}}" data-action="extend" data-i="{{i}}" bindchange="act"><view class="btn btn--small btn--ghost">{{item.team ? '延长有效期' : '调整有效期'}}</view></picker>
+      <button wx:for="{{item.actions}}" wx:for-item="op" wx:key="code" data-i="{{i}}" data-action="{{op.code}}" bindtap="act" disabled="{{busy}}" class="btn btn--small btn--ghost">{{op.text}}</button>
+      <button wx:if="{{item.team && !item.ended}}" class="btn btn--small danger" disabled="{{busy}}" data-i="{{i}}" data-action="end" bindtap="act">解散团队</button>
+    </view>
+  </view>
+  <view class="empty" wx:if="{{!posts.length || error}}" bindtap="onShow">{{error || (busy ? '加载中…' : '暂无相关帖子')}}</view>
+</view>

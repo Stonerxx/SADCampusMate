@@ -1,61 +1,34 @@
 const auth = require('../../services/auth');
-const fmt = require('../../utils/format');
+const api = require('../../services/api');
+const { run, go } = require('../../utils/workspace');
 
 Page({
-  data: {
-    user: null,
-    userInitial: '孙',
-    loading: true
-  },
-
+  data: { demo: require('../../config/env').mode === 'mock', user: null, entries: [
+    ['我的帖子', 'my-posts'], ['收到的入队申请', 'received'], ['我发出的申请', 'records?mode=mine'],
+    ['收到的邀请', 'records?mode=inbox'], ['资料与隐私', 'profile']
+  ] },
   onShow() {
-    this.loadUser();
-  },
-
-  loadUser() {
-    auth
-      .ensureLogin()
-      .then((user) => {
-        this.setData({
-          user: user,
-          userInitial: fmt.avatarText(user && user.nickname),
-          loading: false
-        });
-      })
-      .catch((err) => {
-        this.setData({ loading: false });
-        wx.showToast({
-          title: (err && err.message) || '登录失败',
-          icon: 'none'
-        });
-      });
-  },
-
-  onRefresh() {
-    this.setData({ loading: true });
-    auth.ensureLogin(true).then(
-      (user) => {
-        this.setData({
-          user: user,
-          userInitial: fmt.avatarText(user && user.nickname),
-          loading: false
-        });
-        wx.showToast({ title: '已刷新', icon: 'success' });
-      },
-      (err) => {
-        this.setData({ loading: false });
-        wx.showToast({
-          title: (err && err.message) || '登录失败',
-          icon: 'none'
-        });
-      }
-    );
-  },
-
-  onLogout() {
-    auth.logout().then(() => {
-      this.setData({ user: null, userInitial: '?' });
-      wx.showToast({ title: '已退出', icon: 'none' });
+    return run(this, async () => {
+      const user = await api.getMe();
+      auth.setUser(user);
+      getApp().globalData.user = user;
+      this.setData({ user, initial: (user.nickname || '我').slice(0, 1) });
     });
+  },
+  open(e) {
+    const [page, query] = e.currentTarget.dataset.path.split('?');
+    go(page, query ? '?' + query : '');
+  },
+  demoRole() {
+    if (!this.data.demo || this.data.busy) return;
+    const mock = require('../../services/mock');
+    mock.currentUser.role = mock.currentUser.role === 'ADMIN' ? 'STUDENT' : 'ADMIN';
+    return this.onShow();
+  },
+  async logout() {
+    await auth.logout();
+    getApp().globalData.user = null;
+    wx.removeTabBarBadge({ index: 1 });
+    this.setData({ user: null });
   }
 });

@@ -4,7 +4,13 @@
     "pages/post-detail/post-detail",
     "pages/post-create/post-create",
     "pages/messages/messages",
-    "pages/me/me"
+    "pages/me/me",
+    "pages/profile/profile",
+    "pages/my-posts/my-posts",
+    "pages/records/records",
+    "pages/invite/invite",
+    "pages/team/team",
+    "pages/received/received"
   ],
   "window": {
     "navigationBarTitleText": "CampusMate",

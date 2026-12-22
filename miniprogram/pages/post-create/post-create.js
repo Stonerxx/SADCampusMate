@@ -94,6 +94,14 @@ Page({
   onLoad() {
     const today = fmt.todayStr();
     const maxDate = fmt.maxDateStr(30);
+    const user = require('../../services/auth').getUser();
+    if (require('../../config/env').mode === 'mock' && user && user.timeSlots) {
+      const groups = TIME_GROUPS.map(group => {
+        const slots = group.slots.map(s => ({ ...s, active: user.timeSlots.includes(s.value) }));
+        return { ...group, slots, allActive: slots.every(s => s.active) };
+      });
+      this.setData({ timeGroups: groups, timeSlots: collectTimeSlots(groups) });
+    }
     this.setData({
       today: today,
       maxDate: maxDate,
