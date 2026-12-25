@@ -1,0 +1,20 @@
+@import "../../utils/workspace.wxss";
+.shortcuts { align-items: center; }
+.desk .shortcuts .btn { flex: 1; }
+.desk .shortcuts .disclosure {
+  display: flex; align-items: center; justify-content: center;
+  color: #536480; background: transparent; padding: 0 14rpx; height: 64rpx;
+}
+.arrow {
+  width: 13rpx; height: 13rpx; margin: -6rpx 0 0 14rpx;
+  border: solid currentColor; border-width: 0 3rpx 3rpx 0;
+  transform: rotate(45deg);
+}
+.arrow.up { transform: rotate(225deg); margin-top: 6rpx; }
+.operations {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18rpx; margin-top: 24rpx;
+}
+.extended { border-top: 1rpx solid var(--border); padding-top: 24rpx; }
+.operations .btn { width: 100%; margin: 0; }
+.operations .danger { grid-column: 1 / -1; }

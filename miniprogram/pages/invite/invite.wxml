@@ -1,0 +1,14 @@
+<view class="desk">
+  <view class="panel" wx:if="{{choice}}">
+    <view class="head">选择团队与同学</view>
+    <picker disabled="{{sent || busy}}" range="{{choices}}" range-key="name" value="{{index}}" bindchange="pick"><view class="pick">{{choice.name}} ▾</view></picker>
+    <view>{{choice.title}}</view>
+    <view wx:if="{{choice.match}}" class="hint">匹配度 {{choice.match.score}}% · {{choice.match.reason}}</view>
+    邀请角色<input value="{{role}}" maxlength="64" data-key="role" bindinput="edit" disabled="{{sent}}"/>
+    留言<textarea value="{{message}}" placeholder="介绍一下团队和分工（选填）" maxlength="500" data-key="message" bindinput="edit" disabled="{{sent}}"/>
+    <button wx:if="{{!sent}}" class="large solid" loading="{{busy}}" disabled="{{busy}}" bindtap="send">发送邀请</button>
+    <button wx:else class="large" bindtap="sentList">已发送 · 查看邀请记录</button>
+  </view>
+  <view wx:else class="empty" bindtap="retry">{{busy ? '加载候选中…' : '暂无可邀请组合。请确认有同课程的有效招募帖，对方接受邀请且没有待处理的申请或邀请。点击重试。'}}</view>
+  <view class="hint">{{error}}</view>
+</view>

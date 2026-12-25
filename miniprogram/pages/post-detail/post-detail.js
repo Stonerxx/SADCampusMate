@@ -90,6 +90,8 @@ Page({
       authorMeta:
         (author.grade || '年级待补') + ' · ' + (author.major || '专业待补'),
       timeText: fmt.timeSlotFullText(post.timeSlots),
+      myTimeText: !isSeek && config.mode === 'mock' && auth.getUser()
+        ? fmt.timeSlotFullText(auth.getUser().timeSlots) : '',
       deadlineText: deadlineText,
       deadlineDate: isSeek
         ? fmt.dateText(post.expiresAt)
@@ -106,7 +108,8 @@ Page({
       descriptionText: isSeek ? post.intro : post.description,
       contactStatus: post.contactStatus || 'LOCKED',
       match: match,
-      matchFacts: facts,
+      matchFacts: facts.map(f => f.code === 'TIME_OVERLAP' && f.detail === '可用时间未填写'
+        ? { ...f, detail: '未提供时间，暂不比较' } : f),
       showMatch: !!(match && match.score),
       matchSource:
         match && match.reasonSource === 'LLM' ? 'AI 生成，仅供参考' : '规则匹配',
@@ -231,10 +234,7 @@ Page({
       });
       return;
     }
-    wx.showToast({
-      title: '邀请功能由前端 B 接入',
-      icon: 'none'
-    });
+    wx.navigateTo({ url: '/pages/invite/invite?seek=' + post.id });
   },
 
   onRetry() {

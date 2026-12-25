@@ -1,0 +1,30 @@
+<view class="desk">
+  <view wx:if="{{title}}" class="head">{{title}}</view>
+  <view wx:if="{{paused}}" class="hint">招募已暂停，恢复后可继续审核。</view>
+  <view class="tabs" style="margin-top:20rpx"><button wx:for="{{tabs}}" wx:key="*this" data-tab="{{index}}" class="{{tab === index ? 'solid' : ''}}" bindtap="tab">{{item}}</button></view>
+  <view class="panel" wx:for="{{items}}" wx:key="id">
+    <view class="between"><view class="head">{{item.teamPostTitle || item.person.nickname}}</view><text class="state">{{item.label}}</text></view>
+    <view class="hint" wx:if="{{item.person.nickname}}"><text wx:if="{{item.teamPostTitle}}">{{item.person.nickname}} · </text>{{item.person.grade}} {{item.person.major}}</view>
+    <view wx:if="{{item.person.skills.length}}"><text class="tag" wx:for="{{item.person.skills}}" wx:for-item="skill" wx:key="*this">{{skill}}</text></view>
+    <view>角色 · {{item.expectedRole || item.role}}</view>
+    <view wx:if="{{item.reason || item.message}}" class="hint">{{item.reason || item.message}}</view>
+    <view class="hint">{{item.date}}</view>
+    <view wx:if="{{item.membership === '成员状态加载失败'}}" class="hint" bindtap="onShow">成员状态加载失败 · 点击重试</view>
+    <view wx:elif="{{item.membership}}"><text class="tag inactive">{{item.membership}}</text></view>
+    <view class="actions">
+      <button class="btn btn--small btn--ghost" bindtap="open" data-id="{{item.teamId}}">查看招募帖</button>
+      <block wx:if="{{item.handle}}">
+        <button class="btn btn--small danger" disabled="{{busy}}" data-id="{{item.id}}" bindtap="decide">拒绝</button>
+        <button class="btn btn--small btn--primary" disabled="{{busy}}" data-id="{{item.id}}" data-yes="{{true}}" bindtap="decide">{{mode === 'review' ? '通过并确认' : '接受邀请'}}</button>
+      </block>
+      <button class="btn btn--small btn--ghost" wx:if="{{item.joined && !item.membership}}" disabled="{{busy}}" data-id="{{item.teamId}}" data-row="{{item.id}}" bindtap="members">查看当前队友</button>
+    </view>
+    <block wx:if="{{contacts && contacts.row === item.id}}">
+      <view class="line" wx:for="{{contacts.members}}" wx:for-item="member" wx:key="userId">
+        <text>{{member.nickname}}</text><text user-select="{{true}}">{{member.phone || '手机未公开'}} · {{member.qq || 'QQ 未公开'}}</text>
+      </view>
+      <button wx:if="{{contacts.canLeave}}" class="red large" disabled="{{busy}}" data-id="{{item.teamId}}" bindtap="leave">退出团队</button>
+    </block>
+  </view>
+  <view class="empty" wx:if="{{error || !items.length}}" bindtap="onShow">{{error || (busy ? '加载中…' : '暂无相关记录')}}</view>
+</view>

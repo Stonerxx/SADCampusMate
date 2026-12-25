@@ -1,0 +1,44 @@
+.desk { padding: 28rpx 28rpx calc(60rpx + env(safe-area-inset-bottom)); }
+.panel { background: var(--card); padding: 30rpx; border-radius: 24rpx; margin-bottom: 22rpx; box-shadow: 0 6rpx 24rpx rgba(23,32,51,.045); overflow-wrap: anywhere; }
+.head { font-size: 33rpx; font-weight: 650; }
+.hint { font-size: 25rpx; color: #65738a; margin: 12rpx 0; }
+.line { display:flex; align-items:center; justify-content:space-between; gap:16rpx; padding:24rpx 0; border-bottom:1rpx solid var(--border); }
+.line:last-child { border:0; }
+.actions,.tabs { display:flex; flex-wrap:wrap; gap:14rpx; margin-top:22rpx; }
+.tabs { margin:0 0 24rpx; }
+button { padding:13rpx 22rpx; font-size:26rpx; font-weight:500; color:var(--primary-dark); border-radius:16rpx; background:var(--primary-soft); }
+.desk .solid { background:var(--primary); color:white; }
+.desk .red { color:#c13630; background:#fff1ef; }
+.desk .large { padding:22rpx; font-size:29rpx; margin-top:24rpx; }
+.desk button[disabled] { opacity:.55; }
+.desk input,.desk textarea,.pick { width:100%; border-radius:14rpx; background:var(--bg); margin:10rpx 0 22rpx; padding:20rpx; height:86rpx; }
+.desk textarea { height:180rpx; }
+.desk .pick { height:auto; min-height:86rpx; }
+.state { color:var(--primary-dark); font-size:25rpx; flex-shrink:0; }
+.empty { text-align:center; padding:60rpx 18rpx; color:var(--muted); }
+.avatarB { width:96rpx; height:96rpx; line-height:96rpx; text-align:center; font-size:40rpx; border-radius:50%; background:var(--primary); color:white; flex-shrink:0; }
+.dotB { display:inline-block; width:16rpx; height:16rpx; margin-right:12rpx; border-radius:50%; background:var(--danger); }
+
+/* 微信原生 button 默认宽度会挤掉同排的操作。 */
+.desk .actions button, .desk .tabs button, .desk .line button, .desk .between button {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.5;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.desk .tabs { flex-wrap: nowrap; gap: 10rpx; }
+.desk .tabs button { flex: 1; padding: 16rpx 0; white-space: nowrap; }
+.desk .actions button { padding: 15rpx 18rpx; }
+.desk .actions .btn { padding: 0 20rpx; font-weight: 600; }
+.desk .large { width: 100%; }
+.desk .actions .red { margin-left: auto; }
+.desk .actions .danger { width: 100%; margin-top: 8rpx; }
+
+.desk .tag { max-width: 100%; word-break: break-all; }
+.desk .head { min-width: 0; word-break: break-all; }
+.desk .between { gap: 12rpx; }
+.desk .secondary { color: #536480; background: #f0f3f8; }
+.desk .tag.inactive { color: #93372e; background: #fff1ef; margin-right: 0; }
+.desk .btn.danger { color: #bc332b; background: white; border: 2rpx solid #f5c5c0; }

@@ -1,0 +1,15 @@
+@import "../../utils/workspace.wxss";
+.desk .skill-entry { height: 110rpx; margin-bottom: 0; }
+.desk .skills { margin-top: 16rpx; }
+.desk .skills .tag { padding: 12rpx 18rpx; font-size: 25rpx; }
+.slot-row { display: flex; align-items: center; gap: 12rpx; margin: 12rpx 0; }
+.desk .slot-row button { width: auto; flex: 1; margin: 0; padding: 12rpx 0; }
+
+.desk .chevron {
+  width: 16rpx;
+  height: 16rpx;
+  margin: 0 8rpx 6rpx 0;
+  border: solid var(--muted);
+  border-width: 0 3rpx 3rpx 0;
+  transform: rotate(45deg);
+}
