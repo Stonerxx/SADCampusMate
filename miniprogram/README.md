@@ -91,15 +91,15 @@ mvn spring-boot:run
 联调时的几个契约点：
 
 - `keyword` 只搜标题/课程/角色要求（招募帖）或期望角色（求组帖），**不搜简介/自我介绍**；技能用 `skill` 参数。
-- `timeSlot`（单个时间片）在 `/seek-posts` 与 `/team-posts` 均支持（后端 2026-12-26 补上）；首页可把时间筛选同时作用于找团队。
-- 招募帖匹配统一口径：优先本人同课程有效求组帖（`seekPostId` 或自动取最近一条），没有时用个人资料（含 `/me` 的默认时段 `timeSlots`）；`match.source`（`SEEK_POST`/`PROFILE`）与 `match.maxScore`（100/35/50）标明来源与上限。
+- `timeSlot`（单个时间片）在 `/seek-posts` 与 `/team-posts` 均支持；首页时间筛选同时作用于招募帖和找团队帖。
+- 招募帖匹配统一口径：优先本人同课程有效求组帖（`seekPostId` 或自动取最近一条），没有时用个人资料（含 `/me` 的默认时段 `timeSlots`）；`match.source`（`SEEK_POST`/`PROFILE`）与 `match.maxScore`（100/35/50）标明来源与上限，首页列表与详情均展示。
 - 订阅消息跳转路径是 `pages/post-detail/post-detail?teamPostId=…` 或 `?seekPostId=…`，详情页已兼容。
 - 联系方式只在 `GET /team-posts/{id}/contacts` 返回；详情页仅在 `contactStatus=AVAILABLE` 时显示“查看”。
 - 前端 B 的个人中心、组队、消息和课程导入共用 `api.account` 等封装；申请审核列表后端已返回申请人技能与 `match`（UC-10 匹配度，与首页/详情同口径）。
 
 ## 5. 已知限制
 
-- 后端 2026-12-26 已补：`/me` 默认时段 `timeSlots`、`DELETE /messages/{id}` 单条已读消息移除、申请审核的申请人技能与 `match` 匹配度、`/team-posts` 的 `timeSlot` 筛选。前端真实模式接入后即可去掉 Mock 专属提示（发帖预填、消息移除、审核匹配度、时间筛选作用于找团队）。
+- 已接入 2026-12-26 后端补充：首页时间筛选作用于 `/team-posts`、资料页保存并预填默认 `timeSlots`、消息中心移除已读消息、申请审核展示申请人技能与 `match` 匹配度（分数/来源/理由/facts）。
 - `keyword` 不搜技能；技能用筛选器的 `skill` 条件。若要让关键词也搜技能，需要后端补查询（当前按契约保持）。
 - 本地微信推送使用模拟服务，真机订阅需正式 AppID 和模板。Mock 课程导入仅返回演示结果，CSV 解析需连接后端。
 - 未接 Vant Weapp，先用原生组件，避免 npm 构建阻塞；后续按需引入。

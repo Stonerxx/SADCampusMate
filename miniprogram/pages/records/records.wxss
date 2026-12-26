@@ -1,1 +1,36 @@
 @import "../../utils/workspace.wxss";
+
+.match-box {
+  margin: 12rpx 0;
+  padding: 16rpx 18rpx;
+  border-radius: 16rpx;
+  background: #f7f9ff;
+}
+
+.match-pill {
+  display: inline-block;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: #fff4e8;
+  color: #ff8a3d;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.match-facts {
+  margin-top: 10rpx;
+}
+
+.match-fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 6rpx;
+  color: #536079;
+  font-size: 23rpx;
+}
+
+.match-fact__weight {
+  flex-shrink: 0;
+  color: #2f6fed;
+}

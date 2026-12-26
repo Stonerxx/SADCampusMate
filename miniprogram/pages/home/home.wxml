@@ -91,7 +91,8 @@
           <text>{{item.courseName}}</text>
           <text class="dot">·</text>
           <text>{{item.authorMeta}}</text>
-          <text class="match-pill">匹配 {{item.matchScore}}</text>
+          <text class="match-pill" wx:if="{{item.matchText}}">{{item.matchText}}</text>
+          <text class="match-source" wx:if="{{item.matchSourceText}}">{{item.matchSourceText}}</text>
         </view>
 
         <view class="card__meta card__meta--soft">
@@ -215,7 +216,7 @@
       </view>
     </view>
 
-    <view class="sheet__label">时间（仅找团队）</view>
+    <view class="sheet__label">时间</view>
     <view class="pills">
       <view
         class="pill {{filterTime === item.value ? 'pill--active' : ''}}"
@@ -227,7 +228,7 @@
         {{item.label}}
       </view>
     </view>
-    <view class="sheet__hint">时间筛选只作用于“正在找队的个人”；团队招募按课程、技能和关键词筛选。</view>
+    <view class="sheet__hint">时间筛选同时作用于团队招募和找团队帖。</view>
 
     <view class="sheet__actions">
       <view class="btn btn--ghost sheet__btn" bindtap="onResetFilters">重置</view>
