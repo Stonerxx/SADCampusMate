@@ -78,11 +78,11 @@
     <view class="match__head">
       <view>
         <view class="section__title">匹配分析</view>
-        <view class="muted small">{{post.matchSource}}</view>
+        <view class="muted small">{{post.matchSource}}<text wx:if="{{post.matchSourceLabel}}"> · {{post.matchSourceLabel}}</text></view>
       </view>
       <view class="score">
         <text class="score__num">{{post.match.score}}</text>
-        <text class="score__unit">分</text>
+        <text class="score__unit">{{post.matchDenomText}}</text>
       </view>
     </view>
 

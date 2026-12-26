@@ -172,6 +172,18 @@ Page({
     const author = post.author || {};
     const match = post.match || null;
     const facts = (match && match.facts) || [];
+    const me = auth.getUser();
+    const myTimeText =
+      !isSeek && me && me.timeSlots && me.timeSlots.length
+        ? fmt.timeSlotFullText(me.timeSlots)
+        : '';
+    const matchSourceLabel = match && match.source === 'PROFILE'
+      ? '基于个人资料'
+      : match && match.source === 'SEEK_POST'
+      ? '基于求组帖'
+      : '';
+    const matchDenomText =
+      match && match.maxScore ? '/' + match.maxScore + ' 分' : '分';
     const deadlineText = isSeek
       ? fmt.expireText(post.expiresAt)
       : fmt.deadlineText(post.deadline);
@@ -207,8 +219,7 @@ Page({
       authorMeta:
         (author.grade || '年级待补') + ' · ' + (author.major || '专业待补'),
       timeText: fmt.timeSlotFullText(post.timeSlots),
-      myTimeText: !isSeek && config.mode === 'mock' && auth.getUser()
-        ? fmt.timeSlotFullText(auth.getUser().timeSlots) : '',
+      myTimeText: myTimeText,
       deadlineText: deadlineText,
       deadlineDate: isSeek
         ? fmt.dateText(post.expiresAt)
@@ -227,9 +238,11 @@ Page({
       contactHint: contactHint,
       canViewContacts: canViewContacts,
       match: match,
+      matchSourceLabel: matchSourceLabel,
+      matchDenomText: matchDenomText,
       matchFacts: facts.map(f => f.code === 'TIME_OVERLAP' && f.detail === '可用时间未填写'
         ? { ...f, detail: '未提供时间，暂不比较' } : f),
-      showMatch: !!(match && match.score),
+      showMatch: !!match,
       matchSource:
         match && match.reasonSource === 'LLM' ? 'AI 生成，仅供参考' : '规则匹配',
       canApply: canApply,

@@ -6,6 +6,18 @@
     <view class="between"><view class="head">{{item.teamPostTitle || item.person.nickname}}</view><text class="state">{{item.label}}</text></view>
     <view class="hint" wx:if="{{item.person.nickname}}"><text wx:if="{{item.teamPostTitle}}">{{item.person.nickname}} · </text>{{item.person.grade}} {{item.person.major}}</view>
     <view wx:if="{{item.person.skills.length}}"><text class="tag" wx:for="{{item.person.skills}}" wx:for-item="skill" wx:key="*this">{{skill}}</text></view>
+    <view class="match-box" wx:if="{{mode === 'review' && item.matchText}}">
+      <view class="between">
+        <text class="match-pill">{{item.matchText}}</text>
+        <text class="hint">{{item.matchSourceText}}</text>
+      </view>
+      <view class="hint" wx:if="{{item.matchReason}}">{{item.matchReason}}</view>
+      <view class="match-facts" wx:if="{{item.matchFacts.length}}">
+        <view class="match-fact" wx:for="{{item.matchFacts}}" wx:for-item="fact" wx:key="code">
+          <text>{{fact.detail}}</text><text class="match-fact__weight">+{{fact.weight}}</text>
+        </view>
+      </view>
+    </view>
     <view>角色 · {{item.expectedRole || item.role}}</view>
     <view wx:if="{{item.reason || item.message}}" class="hint">{{item.reason || item.message}}</view>
     <view class="hint">{{item.date}}</view>

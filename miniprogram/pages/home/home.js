@@ -150,6 +150,15 @@ Page({
           ? '可接受邀请'
           : '暂不接受邀请'
         : '',
+      matchText:
+        !isSeek && post.matchScore !== null && post.matchScore !== undefined
+          ? '匹配 ' + post.matchScore + (post.matchMax ? '/' + post.matchMax : '')
+          : '',
+      matchSourceText: !isSeek && post.matchSource === 'SEEK_POST'
+        ? '基于求组帖'
+        : !isSeek && post.matchSource === 'PROFILE'
+        ? '基于个人资料'
+        : '',
       matchScore: post.matchScore || 0,
       isSeek: isSeek
     });
@@ -163,13 +172,10 @@ Page({
       keyword: this.data.keyword.trim(),
       courseId: this.data.filterCourseId || undefined,
       skill: this.data.filterSkill || undefined,
+      timeSlot: this.data.filterTime || undefined,
       page: 1,
       size: 20
     };
-    // 后端 /team-posts 暂不支持 timeSlot；时间筛选只作用于 /seek-posts
-    const seekParams = Object.assign({}, params, {
-      timeSlot: this.data.filterTime || undefined
-    });
 
     this.setData({ loading: true, error: '' });
 
@@ -181,7 +187,7 @@ Page({
       })
       .then(() => {
         if (seq !== this._seq) return null;
-        return Promise.all([api.listTeamPosts(params), api.listSeekPosts(seekParams)]);
+        return Promise.all([api.listTeamPosts(params), api.listSeekPosts(params)]);
       })
       .then((results) => {
         if (!results || seq !== this._seq) return;

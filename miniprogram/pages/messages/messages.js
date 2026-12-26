@@ -4,7 +4,7 @@ const { dateTime } = require('../../utils/format');
 const names = { T1:'新申请', T2:'审核结果', T3:'新邀请', T4:'邀请结果', T5:'到期与失效' };
 
 Page({
-  data: { canRemove: require('../../config/env').mode === 'mock', items: [], unread: 0, templates: [], expanded: false },
+  data: { canRemove: true, items: [], unread: 0, templates: [], expanded: false },
   onShow() { return run(this, () => this.reload()); },
   onPullDownRefresh() { this.onShow(); },
   onReachBottom() {
@@ -32,7 +32,7 @@ Page({
     const m = this.data.items[e.currentTarget.dataset.i];
     if (!this.data.canRemove || !m || !m.isRead) return;
     return run(this, async () => {
-      if (!await confirm('移除已读消息？', '仅从本人的模拟消息列表移除，申请和邀请记录会保留。')) return;
+      if (!await confirm('移除已读消息？', '仅移除本人的这条消息副本，申请和邀请记录会保留。')) return;
       await api.account('/messages/' + m.id, 'DELETE');
       this.setData({ items: this.data.items.filter(item => item.id !== m.id) });
     });

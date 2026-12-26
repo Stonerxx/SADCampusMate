@@ -360,6 +360,11 @@ function matchForTeam(post) {
           : gradeScore
           ? '年级/专业部分匹配'
           : '年级/专业未匹配'
+    },
+    {
+      code: 'FRESHNESS',
+      weight: freshnessScore,
+      detail: '帖子较新'
     }
   ];
 
@@ -384,7 +389,9 @@ function matchForTeam(post) {
     score: score,
     facts: facts,
     reason: reason,
-    reasonSource: 'TEMPLATE'
+    reasonSource: 'TEMPLATE',
+    source: 'SEEK_POST',
+    maxScore: 100
   };
 }
 
@@ -394,6 +401,8 @@ function decorateTeam(post) {
     type: 'TEAM',
     course: clone(getCourse(post.courseId)),
     matchScore: match.score,
+    matchSource: match.source,
+    matchMax: match.maxScore,
     match: match
   });
 }
@@ -433,7 +442,7 @@ function listTeamPosts(params) {
     if (keyword && textOf(post).indexOf(keyword) < 0) return false;
     if (query.courseId && post.courseId !== Number(query.courseId)) return false;
     if (query.skill && (post.skills || []).indexOf(query.skill) < 0) return false;
-    // 后端 /team-posts 不支持 timeSlot 筛选；时间筛选只作用于求组帖
+    if (query.timeSlot && (post.timeSlots || []).indexOf(query.timeSlot) < 0) return false;
     return true;
   });
 

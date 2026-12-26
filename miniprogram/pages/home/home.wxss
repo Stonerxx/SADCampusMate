@@ -275,6 +275,12 @@
   font-weight: 600;
 }
 
+.match-source {
+  margin-left: 8rpx;
+  color: #8a94a6;
+  font-size: 22rpx;
+}
+
 .match-pill--seek {
   background: #e8f8f0;
   color: #12b76a;

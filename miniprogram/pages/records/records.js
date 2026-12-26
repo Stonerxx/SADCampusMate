@@ -54,11 +54,21 @@ Page({
     this.rows = records.map(r => {
       const person = r.applicant || r.invitee || r.inviter || {};
       const joined = ['APPROVED', 'ACCEPTED'].includes(r.status);
+      const match = r.match || null;
       return { ...r, person,
         teamId: r.teamPostId || this.team, label: labels[r.status],
         group: r.status === 'PENDING' ? 1 : joined ? 2 : 3,
         handle: r.status === 'PENDING' && (mode === 'inbox' || canReview),
-        joined, membership: joined ? stateByTeam.get(r.teamPostId || this.team) : '', date: dateTime(r.createdAt) };
+        joined, membership: joined ? stateByTeam.get(r.teamPostId || this.team) : '', date: dateTime(r.createdAt),
+        match,
+        matchText: match
+          ? '匹配 ' + match.score + (match.maxScore ? '/' + match.maxScore : '')
+          : '',
+        matchSourceText: match
+          ? match.source === 'SEEK_POST' ? '基于求组帖' : match.source === 'PROFILE' ? '基于个人资料' : ''
+          : '',
+        matchReason: match ? match.reason : '',
+        matchFacts: match ? (match.facts || []) : [] };
     }).sort((a,b) => Number(b.id === this.focus) - Number(a.id === this.focus) || a.group - b.group);
     this.filter(this.data.tab);
   },

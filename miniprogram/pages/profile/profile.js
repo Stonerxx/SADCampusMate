@@ -4,7 +4,6 @@ const { run, toast } = require('../../utils/workspace');
 
 const { mergeSkills } = require('../../utils/skills');
 const { TIME_SLOT_LABELS } = require('../../utils/format');
-const config = require('../../config/env');
 
 function schedule(selected) {
   const days = [];
@@ -17,7 +16,7 @@ function schedule(selected) {
 }
 
 Page({
-  data: { ready: false, skills: [], draft: '', slots: [], demo: config.mode === 'mock' },
+  data: { ready: false, skills: [], draft: '', slots: [] },
   onLoad() {
     return run(this, async () => {
       const me = await api.getMe();
@@ -64,8 +63,12 @@ Page({
       const skills = mergeSkills(d.skills, d.draft);
       if (!d.nickname.trim()) return toast('请填写昵称');
       if (!skills.length) return toast('请至少添加一项技能');
-      const profile = { nickname: d.nickname.trim(), grade: d.grade.trim(), major: d.major.trim() };
-      if (d.demo) profile.timeSlots = d.slots.slice();
+      const profile = {
+        nickname: d.nickname.trim(),
+        grade: d.grade.trim(),
+        major: d.major.trim(),
+        timeSlots: d.slots.slice()
+      };
       const me = await api.account('/me', 'PATCH', profile);
       auth.setUser(me);
       getApp().globalData.user = me;

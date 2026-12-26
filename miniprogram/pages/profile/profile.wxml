@@ -18,14 +18,12 @@
       </view>
     </view>
     <view class="panel">
-      <block wx:if="{{demo}}">
-        <view class="head">我的可用时间</view>
-        <view class="hint">选填 · 仅模拟模式可用。新帖子会预填这些时段，已发布的帖子保持原安排。</view>
-        <view class="slot-row" wx:for="{{days}}" wx:key="day">
-          <text>{{item.day}}</text>
-          <button wx:for="{{item.slots}}" wx:for-item="slot" wx:key="code" data-code="{{slot.code}}" disabled="{{busy}}" bindtap="toggleSlot" class="{{slot.active ? 'solid' : 'secondary'}}">{{slot.label}}</button>
-        </view>
-      </block>
+      <view class="head">我的可用时间</view>
+      <view class="hint">选填 · 新帖子会预填这些时段，已发布的帖子保持原安排。</view>
+      <view class="slot-row" wx:for="{{days}}" wx:key="day">
+        <text>{{item.day}}</text>
+        <button wx:for="{{item.slots}}" wx:for-item="slot" wx:key="code" data-code="{{slot.code}}" disabled="{{busy}}" bindtap="toggleSlot" class="{{slot.active ? 'solid' : 'secondary'}}">{{slot.label}}</button>
+      </view>
       <button class="large solid" disabled="{{busy}}" bindtap="save">保存资料</button>
     </view>
     <view class="panel">
