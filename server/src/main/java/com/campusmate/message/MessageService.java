@@ -93,6 +93,21 @@ public class MessageService {
                 .set(Message::getReadAt, LocalDateTime.now()));
     }
 
+    /**
+     * 移除单条已读消息（03 §2.6）：仅本人、仅已读（UC-19）。
+     * 只删消息副本，不触碰申请/邀请等业务记录（BR-18 的对象仍在原表）。
+     */
+    public void remove(long userId, long messageId) {
+        Message message = messageMapper.selectById(messageId);
+        if (message == null || message.getUserId() == null || userId != message.getUserId()) {
+            throw new BizException(ErrorCode.NOT_FOUND, "消息不存在");
+        }
+        if (!Boolean.TRUE.equals(message.getIsRead())) {
+            throw new BizException(ErrorCode.INVALID_STATE_TRANSITION, "只能移除已读消息");
+        }
+        messageMapper.deleteById(messageId);
+    }
+
     private MessageDTO toDTO(Message message) {
         return new MessageDTO(message.getId(), message.getType().name(), message.getTitle(),
                 message.getContent(), json.readMap(message.getPayload()),

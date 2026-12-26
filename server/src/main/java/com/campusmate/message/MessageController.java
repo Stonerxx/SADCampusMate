@@ -4,6 +4,7 @@ import com.campusmate.auth.security.SecurityUtil;
 import com.campusmate.common.api.ApiResponse;
 import com.campusmate.common.api.PageResult;
 import com.campusmate.message.dto.MessageDTO;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -48,6 +49,12 @@ public class MessageController {
     @PostMapping("/read-all")
     public ApiResponse<Void> markAllRead() {
         messageService.markAllRead(SecurityUtil.currentUserId());
+        return ApiResponse.ok();
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> remove(@PathVariable long id) {
+        messageService.remove(SecurityUtil.currentUserId(), id);
         return ApiResponse.ok();
     }
 }

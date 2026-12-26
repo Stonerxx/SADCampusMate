@@ -7,10 +7,18 @@ import com.campusmate.common.api.PageResult;
 import com.campusmate.common.error.BizException;
 import com.campusmate.common.error.ErrorCode;
 import com.campusmate.common.security.ContentSafetyService;
+import com.campusmate.common.util.JsonUtil;
+import com.campusmate.course.mapper.CourseMapper;
 import com.campusmate.message.MessageService;
 import com.campusmate.message.enums.MessageType;
+import com.campusmate.post.MatchService;
+import com.campusmate.post.PostAssembler;
+import com.campusmate.post.StudentMatchService;
+import com.campusmate.post.dto.MatchDTO;
 import com.campusmate.post.dto.PublicUserDTO;
+import com.campusmate.post.entity.SeekPost;
 import com.campusmate.post.entity.TeamPost;
+import com.campusmate.post.enums.PostType;
 import com.campusmate.post.enums.TeamPostStatus;
 import com.campusmate.post.mapper.TeamPostMapper;
 import com.campusmate.recruit.dto.ApplicationDTO;
@@ -51,20 +59,29 @@ public class ApplicationService {
     private final MembershipMapper membershipMapper;
     private final TeamPostMapper teamPostMapper;
     private final UserMapper userMapper;
+    private final CourseMapper courseMapper;
+    private final PostAssembler assembler;
+    private final StudentMatchService studentMatchService;
     private final MessageService messageService;
     private final ContentSafetyService contentSafety;
+    private final JsonUtil json;
 
     public ApplicationService(ApplicationMapper applicationMapper, InvitationMapper invitationMapper,
                               MembershipMapper membershipMapper, TeamPostMapper teamPostMapper,
-                              UserMapper userMapper, MessageService messageService,
-                              ContentSafetyService contentSafety) {
+                              UserMapper userMapper, CourseMapper courseMapper, PostAssembler assembler,
+                              StudentMatchService studentMatchService, MessageService messageService,
+                              ContentSafetyService contentSafety, JsonUtil json) {
         this.applicationMapper = applicationMapper;
         this.invitationMapper = invitationMapper;
         this.membershipMapper = membershipMapper;
         this.teamPostMapper = teamPostMapper;
         this.userMapper = userMapper;
+        this.courseMapper = courseMapper;
+        this.assembler = assembler;
+        this.studentMatchService = studentMatchService;
         this.messageService = messageService;
         this.contentSafety = contentSafety;
+        this.json = json;
     }
 
     // ============================== 提交申请 ==============================
@@ -92,7 +109,7 @@ public class ApplicationService {
                 "收到新的加入申请",
                 (applicant == null ? "有人" : applicant.getNickname()) + " 申请加入《" + post.getTitle() + "》",
                 Map.of("teamPostId", teamPostId, "applicationId", app.getId()));
-        return toDTO(app, applicant);
+        return toDTO(app, assembler.user(userId), null);
     }
 
     /** 申请/邀请共用的帖子守卫（03 §4 权限矩阵 + 02 §9 边界用例） */
@@ -134,7 +151,10 @@ public class ApplicationService {
 
     // ============================== 查询 ==============================
 
-    /** 作者视角：该帖的待处理/历史申请（不含联系方式） */
+    /**
+     * 作者视角：该帖的待处理/历史申请（不含联系方式）。
+     * 申请人技能批量加载（PR #7 修复）；match 为 UC-10 匹配度，与首页/详情/推荐理由同口径（03 §8.4）。
+     */
     public List<ApplicationDTO> listForPost(long userId, long teamPostId) {
         TeamPost post = teamPostMapper.selectById(teamPostId);
         if (post == null) {
@@ -146,21 +166,31 @@ public class ApplicationService {
         List<Application> apps = applicationMapper.selectList(new LambdaQueryWrapper<Application>()
                 .eq(Application::getTeamPostId, teamPostId)
                 .orderByDesc(Application::getCreatedAt));
-        Map<Long, PublicUserDTO> applicants = new java.util.HashMap<>();
-        if (!apps.isEmpty()) {
-            List<Long> ids = apps.stream().map(Application::getApplicantId).distinct().toList();
-            Map<Long, User> users = userMapper.selectBatchIds(ids).stream()
-                    .collect(java.util.stream.Collectors.toMap(User::getId, u -> u));
-            for (User u : users.values()) {
-                applicants.put(u.getId(), new PublicUserDTO(u.getId(), u.getNickname(), u.getAvatarUrl(),
-                        u.getGrade(), u.getMajor(), List.of()));
-            }
+        if (apps.isEmpty()) {
+            return List.of();
         }
+        List<Long> ids = apps.stream().map(Application::getApplicantId).distinct().toList();
+        Map<Long, PublicUserDTO> applicants = assembler.users(ids);
+        MatchService.TeamInput team = teamInputFor(post);
+        Map<Long, StudentMatchService.StudentProfile> profiles = studentMatchService.profiles(ids);
+        Map<Long, SeekPost> seeks = studentMatchService.latestValidSeekByAuthor(ids,
+                post.getCourseId(), LocalDateTime.now());
         List<ApplicationDTO> result = new ArrayList<>();
         for (Application app : apps) {
-            result.add(toDTO(app, applicants.get(app.getApplicantId())));
+            MatchDTO match = studentMatchService.matchWith(
+                    profiles.get(app.getApplicantId()), seeks.get(app.getApplicantId()), team,
+                    LocalDateTime.now());
+            result.add(toDTO(app, applicants.get(app.getApplicantId()), match));
         }
         return result;
+    }
+
+    /** 招募帖的匹配输入（UC-10 与详情页同口径） */
+    private MatchService.TeamInput teamInputFor(TeamPost post) {
+        return MatchService.teamInput(post,
+                assembler.postSkills(PostType.TEAM, post.getId()),
+                json.readStringList(post.getTimeSlots()),
+                courseMapper.selectById(post.getCourseId()));
     }
 
     /** /me/applications：我发出的申请 */
@@ -180,7 +210,7 @@ public class ApplicationService {
                 .toList());
     }
 
-    /** 申请人/作者/管理员可看（03 §2.5） */
+    /** 申请人/作者/管理员可看（03 §2.5），UC-10 匹配度与列表同口径 */
     public ApplicationDTO detail(long userId, long applicationId, boolean admin) {
         Application app = requireApplication(applicationId);
         TeamPost post = teamPostMapper.selectById(app.getTeamPostId());
@@ -188,7 +218,9 @@ public class ApplicationService {
                 && (post == null || !post.getAuthorId().equals(userId))) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权查看该申请");
         }
-        return toDTO(app, userMapper.selectById(app.getApplicantId()));
+        MatchDTO match = post == null ? null : studentMatchService.match(
+                app.getApplicantId(), post.getCourseId(), teamInputFor(post), null, LocalDateTime.now());
+        return toDTO(app, assembler.user(app.getApplicantId()), match);
     }
 
     // ============================== 通过 / 拒绝 ==============================
@@ -382,21 +414,12 @@ public class ApplicationService {
                 .eq(Invitation::getStatus, InvitationStatus.PENDING)) > 0;
     }
 
-    private ApplicationDTO toDTO(Application app, User applicant) {
-        if (applicant == null) {
-            applicant = userMapper.selectById(app.getApplicantId());
-        }
-        PublicUserDTO applicantDTO = applicant == null
+    private ApplicationDTO toDTO(Application app, PublicUserDTO applicant, MatchDTO match) {
+        PublicUserDTO safe = applicant == null
                 ? new PublicUserDTO(app.getApplicantId(), "未知用户", null, null, null, List.of())
-                : new PublicUserDTO(applicant.getId(), applicant.getNickname(), applicant.getAvatarUrl(),
-                        applicant.getGrade(), applicant.getMajor(), List.of());
-        return new ApplicationDTO(app.getId(), applicantDTO, app.getReason(), app.getExpectedRole(),
-                app.getStatus().name(), app.getCreatedAt());
-    }
-
-    private ApplicationDTO toDTO(Application app, PublicUserDTO applicant) {
-        return new ApplicationDTO(app.getId(), applicant, app.getReason(), app.getExpectedRole(),
-                app.getStatus().name(), app.getCreatedAt());
+                : applicant;
+        return new ApplicationDTO(app.getId(), safe, app.getReason(), app.getExpectedRole(),
+                app.getStatus().name(), app.getCreatedAt(), match);
     }
 
 }

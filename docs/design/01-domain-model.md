@@ -72,6 +72,7 @@ erDiagram
 | `avatar_url` | VARCHAR(512) | NULL | 首版用默认头像，不开放上传 |
 | `grade` | VARCHAR(16) | NULL | 如 `2024级` / `大二` |
 | `major` | VARCHAR(64) | NULL | 专业 |
+| `time_slots` | VARCHAR(255) | NULL | 个人默认可用时间片，JSON 数组（§5）；无求组帖时参与匹配（V3 新增） |
 | `status` | VARCHAR(16) | NOT NULL, DEFAULT `ACTIVE` | `ACTIVE` / `DISABLED` |
 | `last_login_at` | DATETIME(3) | NULL | 最近登录 |
 | `created_at` / `updated_at` | DATETIME(3) | NOT NULL | 审计 |

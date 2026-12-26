@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.campusmate.common.error.BizException;
 import com.campusmate.common.error.ErrorCode;
 import com.campusmate.common.security.ContentSafetyService;
+import com.campusmate.common.util.JsonUtil;
+import com.campusmate.post.MatchService;
 import com.campusmate.user.dto.ContactRequest;
 import com.campusmate.user.dto.MeDTO;
 import com.campusmate.user.dto.MyContactDTO;
@@ -44,13 +46,16 @@ public class UserService {
     private final UserSkillMapper userSkillMapper;
     private final UserContactMapper userContactMapper;
     private final ContentSafetyService contentSafety;
+    private final JsonUtil json;
 
     public UserService(UserMapper userMapper, UserSkillMapper userSkillMapper,
-                       UserContactMapper userContactMapper, ContentSafetyService contentSafety) {
+                       UserContactMapper userContactMapper, ContentSafetyService contentSafety,
+                       JsonUtil json) {
         this.userMapper = userMapper;
         this.userSkillMapper = userSkillMapper;
         this.userContactMapper = userContactMapper;
         this.contentSafety = contentSafety;
+        this.json = json;
     }
 
     /**
@@ -81,7 +86,8 @@ public class UserService {
                 && StringUtils.hasText(user.getMajor())
                 && !skills.isEmpty();
         return new MeDTO(user.getId(), user.getNickname(), user.getRole(),
-                user.getGrade(), user.getMajor(), skills, profileCompleted);
+                user.getGrade(), user.getMajor(), skills,
+                json.readStringList(user.getTimeSlots()), profileCompleted);
     }
 
     @Transactional
@@ -93,6 +99,10 @@ public class UserService {
         user.setNickname(req.nickname().trim());
         user.setGrade(trimToNull(req.grade()));
         user.setMajor(trimToNull(req.major()));
+        // timeSlots：null=不改（PATCH 语义）；空数组=清空；否则校验后覆盖（预填新帖，不覆盖旧帖）
+        if (req.timeSlots() != null) {
+            user.setTimeSlots(json.write(normalizeSlots(req.timeSlots())));
+        }
         userMapper.updateById(user);
         return me(userId);
     }
@@ -172,5 +182,21 @@ public class UserService {
 
     private String trimToNull(String s) {
         return StringUtils.hasText(s) ? s.trim() : null;
+    }
+
+    /** 时间片格式与去重（与帖子时间片同口径，03 §8.1） */
+    private List<String> normalizeSlots(List<String> slots) {
+        java.util.LinkedHashSet<String> result = new java.util.LinkedHashSet<>();
+        for (String slot : slots) {
+            if (!StringUtils.hasText(slot)) {
+                continue;
+            }
+            String s = slot.trim();
+            if (!MatchService.isValidSlot(s)) {
+                throw new BizException(ErrorCode.VALIDATION_ERROR, "时间片格式不正确: " + s);
+            }
+            result.add(s);
+        }
+        return List.copyOf(result);
     }
 }

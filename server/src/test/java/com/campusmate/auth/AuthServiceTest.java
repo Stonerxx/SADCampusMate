@@ -82,7 +82,7 @@ class AuthServiceTest {
         when(jwtService.accessTtlSeconds()).thenReturn(7200L);
         when(refreshTokens.generate()).thenReturn("rt-raw");
         when(refreshTokens.hash("rt-raw")).thenReturn("rt-hash");
-        when(userService.me(1L)).thenReturn(new MeDTO(1L, "微信用户1234", UserRole.STUDENT, null, null, List.of(), false));
+        when(userService.me(1L)).thenReturn(new MeDTO(1L, "微信用户1234", UserRole.STUDENT, null, null, List.of(), List.of(), false));
 
         LoginResponse resp = authService.login("o1");
 
@@ -104,7 +104,7 @@ class AuthServiceTest {
         when(jwtService.accessTtlSeconds()).thenReturn(7200L);
         when(refreshTokens.generate()).thenReturn("rt-raw");
         when(refreshTokens.hash("rt-raw")).thenReturn("rt-hash");
-        when(userService.me(2L)).thenReturn(new MeDTO(2L, "n", UserRole.ADMIN, null, null, List.of(), false));
+        when(userService.me(2L)).thenReturn(new MeDTO(2L, "n", UserRole.ADMIN, null, null, List.of(), List.of(), false));
 
         authService.login("admin-openid");
 
@@ -127,7 +127,7 @@ class AuthServiceTest {
         when(jwtService.accessTtlSeconds()).thenReturn(7200L);
         when(refreshTokens.generate()).thenReturn("rt-new-raw");
         when(refreshTokens.hash("rt-new-raw")).thenReturn("rt-new-hash");
-        when(userService.me(1L)).thenReturn(new MeDTO(1L, "n", UserRole.STUDENT, null, null, List.of(), false));
+        when(userService.me(1L)).thenReturn(new MeDTO(1L, "n", UserRole.STUDENT, null, null, List.of(), List.of(), false));
 
         LoginResponse resp = authService.refresh("rt-raw");
 

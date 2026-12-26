@@ -62,6 +62,7 @@ public class TeamPostController {
             @RequestParam(required = false) String skill,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Boolean hasSlots,
+            @RequestParam(required = false) String timeSlot,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime deadlineBefore,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String keyword, // 前端 Mock 历史参数，兼容保留
@@ -70,7 +71,7 @@ public class TeamPostController {
             @RequestParam(defaultValue = "20") long size) {
         String query = q != null ? q : keyword;
         TeamListQuery listQuery = new TeamListQuery(courseId, grade, major, skill, status, hasSlots,
-                deadlineBefore, query, sort, page, size);
+                timeSlot, deadlineBefore, query, sort, page, size);
         return ApiResponse.ok(teamPostService.list(listQuery, SecurityUtil.currentUserIdOrNull()));
     }
 

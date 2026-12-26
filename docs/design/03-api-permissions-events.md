@@ -38,8 +38,8 @@
 | POST | `/auth/login` | 公开 | 云托管网关注入 openid；首次自动建号；返回令牌 |
 | POST | `/auth/refresh` | 持 refreshToken | 轮换令牌 |
 | POST | `/auth/logout` | 登录 | 撤销 refreshToken |
-| GET | `/me` | 登录 | 当前用户 + 资料完整度 |
-| PATCH | `/me` | 登录 | 改昵称/年级/专业（**新增**，补 SRS 缺口） |
+| GET | `/me` | 登录 | 当前用户 + 资料完整度 + 默认时段 `timeSlots` |
+| PATCH | `/me` | 登录 | 改昵称/年级/专业/默认时段 `timeSlots`（**新增**，补 SRS 缺口；`timeSlots` 传 null 表示不改，空数组表示清空） |
 | PUT | `/me/skills` | 登录 | 全量替换技能标签 |
 | GET | `/me/contact` | 登录 | 自己的手机号/QQ + 可见开关 |
 | PUT | `/me/contact` | 登录 | 改联系方式/开关 |
@@ -60,7 +60,7 @@
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
-| GET | `/team-posts` | 公开 | 列表：`courseId, grade, major, skill, status, hasSlots, deadlineBefore, q, sort, page` |
+| GET | `/team-posts` | 公开 | 列表：`courseId, grade, major, skill, status, hasSlots, timeSlot, deadlineBefore, q, sort, page` |
 | GET | `/team-posts/{id}` | 公开 | 详情；登录时可带 `seekPostId` 返回匹配 |
 | POST | `/team-posts` | 登录 | 发布（课程必须来自目录） |
 | PATCH | `/team-posts/{id}` | 作者 | 首版只允许改 `expiresAt`（延长有效期，需满足 BR-5） |
@@ -79,7 +79,7 @@
 | GET | `/team-posts/{id}/contacts` | 该帖 ACTIVE 成员/作者 | **唯一**返回手机号/QQ 的接口 |
 | POST | `/team-posts/{id}/leave` | ACTIVE 成员 | 成员退出（BR-25，释放名额；发起者退出视为 end） |
 
-> `keyword` 默认匹配标题、课程、角色要求（招募帖）或期望角色（求组帖）；**不匹配简介/自我介绍**，技能用 `skill` 参数过滤（后端实现口径）。另外，`timeSlot` 目前只有 `/seek-posts` 支持，`/team-posts` 暂不支持时间筛选。
+> `keyword` 默认匹配标题、课程、角色要求（招募帖）或期望角色（求组帖）；**不匹配简介/自我介绍**，技能用 `skill` 参数过滤（后端实现口径）。`timeSlot`（单个时间片，如 `MON_EVENING`）在 `/team-posts` 与 `/seek-posts` 均支持。
 
 ### 2.4 求组帖
 
@@ -117,6 +117,7 @@
 | GET | `/messages/unread-count` | 登录 | 未读数 |
 | POST | `/messages/{id}/read` | 本人 | 标记已读 |
 | POST | `/messages/read-all` | 登录 | 全部已读 |
+| DELETE | `/messages/{id}` | 本人 | 移除单条已读消息（未读 409，只删消息副本不动业务记录） |
 | POST | `/notifications/subscribe` | 登录 | 客户端授权后上报模板 ID + 次数 |
 | GET | `/notifications/settings` | 登录 | 各模板剩余授权次数 |
 | POST | `/ai/polish` | 登录 | 润色；10 次/日/人 |
@@ -165,6 +166,16 @@
 - 管理员 CSV（§2.2）：`POST /admin/courses/import`（multipart ≤2MB，ADMIN_OPENIDS 白名单）；列 = 课程代码,课程名称,学年,学期[,目标年级,目标专业]，首行表头可选；BR-21 文件内去重 + 目录唯一键双重兜底；BR-22 file_hash 幂等（重传返回原汇总）；逐行容错，错误行给出行号与原因。`GET /admin/courses/imports` 历史分页。
 - 限流（§9 落地，Caffeine 固定窗口，超限 429 + Retry-After）：登录 20/min、发帖 5/min、申请/邀请 10/min、管理员导入 3/h、GET 列表类 120/min；身份维度登录用户 > IP（生产登录请求匿名走 IP；local 下 `X-DEV-OPENID` 会先认证，登录限流按用户维度）；`/internal/**` 与 `/health` 不拦截；AI 的每日 10/30 仍由 `ai_usage` 实现。
 - 内容安全（§10 落地）：`mode=wechat` 真实调用 `wxa/msg_sec_check`（v1），errcode 87014 → 422 `CONTENT_BLOCKED`；网络/额度/权限失败按 fail-open（D18）放行+告警，`fail-open=false` 时 502；access_token 与订阅推送共用内存缓存（提前 60s 过期）；检查在业务方法开头、任何 DB 写入前执行（不持行锁）。
+
+### 2.11 实现增量（2026-12-26，前端 #7/#8 联调缺口补丁）
+
+- `GET /team-posts` 新增 `timeSlot` 筛选（JSON 数组包含匹配，与 `/seek-posts` 同口径；格式非法 400）。
+- `GET/PATCH /me` 新增 `timeSlots`（个人默认可用时段）：`user.time_slots` 列（Flyway V3）；PATCH 传 null=不改、空数组=清空、非法格式 400；发布新帖可预填，不覆盖已有帖子。
+- `ApplicationDTO` 新增 `match`（UC-10 匹配度）：申请审核列表/详情返回与首页/详情/推荐理由同口径的 `MatchDTO`；同时修复申请人技能批量加载（此前恒为空数组，PR #7 指出）。
+- `MatchDTO` 新增 `source ∈ SEEK_POST | PROFILE` 与 `maxScore`（该来源下理论满分：100 / 35（无默认时段）/ 50（有默认时段））；`PostSummaryDTO` 新增 `matchSource`/`matchMax`（与 `matchScore` 同生共死）。
+- 匹配来源统一（§8.4 落地，PR #7 三方确认口径）：学生看团队方向（首页列表/详情/推荐理由/申请审核）一律按「本人指定求组帖 → 本人最近有效同课程求组帖 → 个人资料」取数；课程/角色只来自求组帖，年级/专业只来自个人资料，技能/时间优先求组帖、缺失用个人默认值，时段不合并。
+- 分数解释补全（§8.2）：`facts` 补列 `FRESHNESS`，明细合计恒等于总分；角色维度区分「未填写（信息不足）」与「填写后不匹配」。
+- `DELETE /messages/{id}`：仅本人、仅已读（未读 409 `INVALID_STATE_TRANSITION`）；只删消息副本，申请/邀请等业务记录不受影响。
 
 ---
 
@@ -472,7 +483,7 @@ GET /api/v1/team-posts/101/contacts
 
 - 招募帖：课程、技能要求、角色要求、时间片、目标年级/专业、创建时间、名额。
 - 求组帖：目标课程、技能、期望角色、时间片、作者年级/专业、创建时间。
-- 用户资料：年级、专业、技能。
+- 用户资料：年级、专业、技能、默认时段（`user.time_slots`）。
 
 ### 8.2 权重（v1，可调）
 
@@ -489,6 +500,7 @@ GET /api/v1/team-posts/101/contacts
 规则：
 
 - 缺失字段按 0 分处理，并在 `facts` 里返回"信息不足"，不做隐式归一化，保证可解释。
+- 六个维度都有对应 fact（含 `FRESHNESS`），**明细合计恒等于总分**；角色/时间未填写返回「信息不足」，与实际不匹配区分（§2.11）。
 - 并列排序：`score DESC, created_at DESC, id DESC`。
 - 分数只用于排序和解释，不参与自动通过/拒绝（AI-ACC-2）。
 
@@ -502,7 +514,8 @@ GET /api/v1/team-posts/101/contacts
   { "code": "SKILL_OVERLAP", "weight": 19, "detail": "技能匹配 3/4" },
   { "code": "ROLE_MATCH", "weight": 20, "detail": "期望角色与团队需求一致" },
   { "code": "TIME_OVERLAP", "weight": 13, "detail": "可用时间有 2 个交集" },
-  { "code": "GRADE_MAJOR", "weight": 0, "detail": "年级/专业未填写" }
+  { "code": "GRADE_MAJOR", "weight": 0, "detail": "年级/专业未填写" },
+  { "code": "FRESHNESS", "weight": 5, "detail": "帖子较新" }
 ]
 ```
 
@@ -522,7 +535,10 @@ LLM 只做"事实 → 一句话"的转写：
 
 - 求组帖新增 `targetCourseId` 后，推荐列表按同课程对齐；跨课程默认不推荐（D19）。
 - 发起者浏览求组帖时带 `teamPostId`，服务端用该帖的课程/技能/角色/时间片计算匹配。
-- 学生浏览招募帖时带自己的 `seekPostId`（可选）；没有求组帖时用个人资料计算简化匹配。
+- 学生看团队方向（首页列表/详情/推荐理由/申请审核）统一口径（§2.11）：
+  - 资料来源优先级：**本人指定求组帖 → 本人最近有效同课程求组帖（ACTIVE 且未过期）→ 个人资料（含默认时段）**；
+  - 课程、角色只来自求组帖；年级、专业只来自个人资料；技能、时间优先求组帖、缺失用个人默认值，时段不合并；
+  - `MatchDTO.source/maxScore` 标明来源与上限：`SEEK_POST`=100；`PROFILE`=35（无默认时段）/ 50（有默认时段）。
 
 ---
 
