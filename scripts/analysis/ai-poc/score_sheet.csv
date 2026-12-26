@@ -1,0 +1,2 @@
+run_id,round,sample_id,variant,blind_id,rater,semantic,no_hallucination,grammar,format,efficiency,note
+示例,R0,P01,llm,盲评混排编号如B07,成员A,2,2,2,2,2,variant 取值: llm / baseline-template / baseline-mock / original；输入基线只评 grammar/format 两维，输出评全部五维

@@ -1,0 +1,11 @@
+<view class="desk">
+  <view class="panel" wx:for="{{groups}}" wx:key="id" data-id="{{item.id}}" data-failed="{{item.failed}}" bindtap="open">
+    <view class="head">{{item.title}}</view>
+    <view class="line" wx:if="{{item.failed}}">申请加载失败<button catchtap="onShow" disabled="{{busy}}">重试</button></view>
+    <view wx:else class="line">
+      <view class="hint">共 {{item.count}} 条申请</view>
+      <view class="state">{{item.pending ? item.pending + ' 条待处理' : '查看记录'}} ›</view>
+    </view>
+  </view>
+  <view wx:if="{{!groups.length || error}}" class="empty" bindtap="onShow">{{error || (busy ? '加载中…' : '还没有发布招募帖')}}</view>
+</view>

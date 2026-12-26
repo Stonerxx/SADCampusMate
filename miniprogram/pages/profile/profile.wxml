@@ -1,0 +1,42 @@
+<view class="desk">
+  <block wx:if="{{ready}}">
+    <view class="panel">
+      <view class="head">公开资料</view><view class="hint">其他同学可以在组队时看到这些信息</view>
+      昵称<input value="{{nickname}}" maxlength="32" data-key="nickname" bindinput="edit"/>
+      年级
+      <picker mode="selector" range="{{grades}}" value="{{gradeIndex}}" disabled="{{busy}}" bindchange="pickGrade">
+        <view class="pick between"><text>{{grade}}</text><view class="chevron"></view></view>
+      </picker>
+      专业<input value="{{major}}" maxlength="64" data-key="major" bindinput="edit"/>
+      <view class="between">技能 <text class="state">{{skills.length}} / 10</text></view>
+      <view class="skills"><text class="tag" wx:for="{{skills}}" wx:key="*this" data-i="{{index}}" bindtap="remove">{{item}}　×</text></view>
+      <textarea class="skill-entry" value="{{draft}}" maxlength="260" data-key="draft" bindinput="edit" confirm-type="done" bindconfirm="add" placeholder="如 Java Python “Spring Boot”" />
+      <view class="hint">空格、换行、逗号、顿号、句号（。）和分号均可分隔。要保留空格或标点，请用双引号包住名称，或点“整项添加”。</view>
+      <view class="actions">
+        <button bindtap="add" disabled="{{busy || !draft}}">添加技能</button>
+        <button class="secondary" bindtap="add" data-mode="literal" disabled="{{busy || !draft}}">整项添加</button>
+      </view>
+    </view>
+    <view class="panel">
+      <block wx:if="{{demo}}">
+        <view class="head">我的可用时间</view>
+        <view class="hint">选填 · 仅模拟模式可用。新帖子会预填这些时段，已发布的帖子保持原安排。</view>
+        <view class="slot-row" wx:for="{{days}}" wx:key="day">
+          <text>{{item.day}}</text>
+          <button wx:for="{{item.slots}}" wx:for-item="slot" wx:key="code" data-code="{{slot.code}}" disabled="{{busy}}" bindtap="toggleSlot" class="{{slot.active ? 'solid' : 'secondary'}}">{{slot.label}}</button>
+        </view>
+      </block>
+      <button class="large solid" disabled="{{busy}}" bindtap="save">保存资料</button>
+    </view>
+    <view class="panel">
+      <view class="head">联系方式</view><view class="hint">仅确认组队后向队友展示勾选的号码。双方都隐藏时将无法交换联系方式。</view>
+      <view class="between">向队友公开手机号<switch checked="{{phoneVisible}}" data-key="phoneVisible" bindchange="edit"/></view>
+      <input value="{{phone}}" type="number" maxlength="11" placeholder="选填，清空并保存可删除" data-key="phone" bindinput="edit"/>
+      <view class="between">向队友公开 QQ<switch checked="{{qqVisible}}" data-key="qqVisible" bindchange="edit"/></view>
+      <input value="{{qq}}" type="number" maxlength="12" placeholder="选填，清空并保存可删除" data-key="qq" bindinput="edit"/>
+      <button class="large solid" disabled="{{busy}}" bindtap="privacy">保存隐私设置</button>
+    </view>
+  </block>
+  <view wx:else class="empty" bindtap="onLoad">{{busy ? '加载中…' : '点击重新加载'}}</view>
+  <view class="hint">{{error}}</view>
+</view>

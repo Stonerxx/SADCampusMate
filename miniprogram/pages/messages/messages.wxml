@@ -1,9 +1,17 @@
-<view class="page messages">
-  <view class="empty">
-    <view class="empty__icon">✉</view>
-    <view class="empty__title">消息中心</view>
-    <view>申请、审核、邀请和到期提醒都会出现在这里</view>
-    <view class="muted small messages__note">前端 B 负责接入，当前为占位页</view>
-    <view class="btn btn--ghost btn--small messages__btn" bindtap="onRefresh">刷新</view>
+<view class="desk">
+  <view class="panel">
+    <view class="between" bindtap="expand"><text class="head">微信订阅提醒</text><text class="state">{{expanded ? '收起' : '管理订阅 ›'}}</text></view>
+    <view class="hint">每次授权可接收一次推送。未授权也能在这里查看消息。</view>
+    <block wx:if="{{expanded}}">
+      <view class="line" wx:for="{{templates}}" wx:key="code">{{item.name}} · 剩余 {{item.remainingCount}} 次<button data-i="{{index}}" bindtap="subscribe">{{item.templateId ? '授权一次' : '暂未配置'}}</button></view>
+    </block>
   </view>
+  <view class="between" style="margin-bottom:22rpx"><text class="head">消息 · {{unread}} 条未读</text><button disabled="{{!unread || busy}}" bindtap="readAll">全部已读</button></view>
+  <view class="panel" wx:for="{{items}}" wx:key="id" data-i="{{index}}" bindtap="open">
+    <view class="between"><view><text wx:if="{{!item.isRead}}" class="dotB"></text>{{item.title}}</view><text class="small muted">{{item.date}}</text></view>
+    <view class="hint">{{item.content}}</view>
+    <view wx:if="{{canRemove && item.isRead}}" class="actions"><button class="secondary" catchtap="remove" data-i="{{index}}" disabled="{{busy}}">移除已读消息</button></view>
+  </view>
+  <view wx:if="{{!items.length || error}}" class="empty" bindtap="onShow">{{error || (busy ? '加载中…' : '暂时没有新消息')}}</view>
+  <button wx:if="{{hasNext}}" bindtap="onReachBottom" loading="{{busy}}">加载更多</button>
 </view>

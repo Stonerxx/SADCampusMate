@@ -1,12 +1,1 @@
-.messages {
-  padding-top: 120rpx;
-}
-
-.messages__note {
-  margin-top: 16rpx;
-}
-
-.messages__btn {
-  display: inline-flex;
-  margin-top: 28rpx;
-}
+@import "../../utils/workspace.wxss";

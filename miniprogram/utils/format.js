@@ -47,6 +47,10 @@ function pad2(n) {
 function parseDate(value) {
   if (!value) return null;
   if (value instanceof Date) return value;
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(String(value))) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
   const m = String(value).match(
     /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/
   );
@@ -66,7 +70,14 @@ function parseDate(value) {
 function dateText(value) {
   const d = parseDate(value);
   if (!d) return '时间待定';
-  return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  const year = d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '-';
+  return year + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+
+function dateTime(value) {
+  const d = parseDate(value);
+  if (!d) return '时间待定';
+  return dateText(d) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 }
 
 function daysUntil(value) {
@@ -164,6 +175,7 @@ module.exports = {
   TIME_SLOT_LABELS: TIME_SLOT_LABELS,
   parseDate: parseDate,
   dateText: dateText,
+  dateTime,
   daysUntil: daysUntil,
   deadlineText: deadlineText,
   expireText: expireText,

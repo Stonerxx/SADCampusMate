@@ -53,7 +53,7 @@
   <view class="section">
     <view class="section__title">时间与地点</view>
     <view class="kv">
-      <text class="kv__k">可用时间</text>
+      <text class="kv__k">{{post.isSeek ? '可用时间' : '团队安排'}}</text>
       <text class="kv__v">{{post.timeText}}</text>
     </view>
     <view class="kv" wx:if="{{!post.isSeek}}">
@@ -67,6 +67,10 @@
     <view class="kv">
       <text class="kv__k">{{post.isSeek ? '有效期' : '截止时间'}}</text>
       <text class="kv__v">{{post.deadlineText}}（{{post.deadlineDate}}）</text>
+    </view>
+    <view class="personal-time" wx:if="{{post.myTimeText}}">
+      <view class="personal-time__title">我的可用时间 · 仅供自己对照</view>
+      <view>{{post.myTimeText}}</view>
     </view>
   </view>
 

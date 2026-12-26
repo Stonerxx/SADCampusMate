@@ -434,3 +434,17 @@
   margin-top: 28rpx;
   display: inline-flex;
 }
+
+.personal-time {
+  margin-top: 24rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 16rpx;
+  background: var(--primary-soft);
+  color: #465879;
+  font-size: 24rpx;
+}
+.personal-time__title {
+  margin-bottom: 6rpx;
+  color: var(--primary-dark);
+  font-weight: 600;
+}
