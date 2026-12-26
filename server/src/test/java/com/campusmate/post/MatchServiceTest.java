@@ -58,9 +58,15 @@ class MatchServiceTest {
         assertEquals(10, facts.get("TIME_OVERLAP").weight());
         assertEquals("可用时间有 2 个交集", facts.get("TIME_OVERLAP").detail());
         assertEquals(5, facts.get("GRADE_MAJOR").weight());
+        assertEquals(5, facts.get("FRESHNESS").weight());
         assertEquals("TEMPLATE", match.reasonSource());
+        assertEquals("SEEK_POST", match.source());
+        assertEquals(100, match.maxScore());
         assertTrue(match.reason().contains("目标课程相同"));
         assertTrue(match.reason().contains("；"));
+        // 明细合计 == 总分（03 §8.2）
+        assertEquals(match.score(),
+                match.facts().stream().mapToInt(MatchFactDTO::weight).sum());
     }
 
     @Test
@@ -81,13 +87,27 @@ class MatchServiceTest {
         Map<String, MatchFactDTO> facts = facts(match);
         assertEquals(0, facts.get("SKILL_OVERLAP").weight());
         assertEquals(0, facts.get("ROLE_MATCH").weight());
-        assertEquals("期望角色暂未匹配", facts.get("ROLE_MATCH").detail());
+        // 未填写是「信息不足」，与实际不匹配区分（PR #7）
+        assertEquals("团队需求或期望角色未填写（信息不足）", facts.get("ROLE_MATCH").detail());
         assertEquals(0, facts.get("TIME_OVERLAP").weight());
         assertEquals("可用时间未填写", facts.get("TIME_OVERLAP").detail());
         assertEquals(0, facts.get("GRADE_MAJOR").weight());
         // 课程仍相同，reason 只含课程这一条正向事实
         assertTrue(match.reason().contains("目标课程相同"));
         assertFalse(match.reason().contains("技能匹配"));
+    }
+
+    @Test
+    void roleMismatchDiffersFromMissingRole() {
+        MatchDTO mismatch = service.match(team(),
+                new MatchService.SeekInput(1L, List.of("Java"), "测试", List.of(),
+                        null, null, NOW, NOW.plusDays(15)), NOW);
+        assertEquals("期望角色与团队需求不匹配", facts(mismatch).get("ROLE_MATCH").detail());
+
+        MatchDTO missing = service.match(team(),
+                new MatchService.SeekInput(1L, List.of("Java"), null, List.of(),
+                        null, null, NOW, NOW.plusDays(15)), NOW);
+        assertEquals("团队需求或期望角色未填写（信息不足）", facts(missing).get("ROLE_MATCH").detail());
     }
 
     @Test
@@ -121,11 +141,24 @@ class MatchServiceTest {
 
     @Test
     void profileMatchMarksMissingCourse() {
-        MatchDTO match = service.matchProfile(team(), List.of("Java"), "2024级", "计算机科学与技术", NOW);
+        MatchDTO match = service.matchProfile(team(), List.of("Java"), "2024级", "计算机科学与技术",
+                List.of(), NOW);
         Map<String, MatchFactDTO> facts = facts(match);
         assertEquals(0, facts.get("COURSE_SAME").weight());
         assertEquals("无求组帖，未提供目标课程", facts.get("COURSE_SAME").detail());
         assertEquals(5, facts.get("GRADE_MAJOR").weight());
+        assertEquals("PROFILE", match.source());
+        assertEquals(35, match.maxScore());
+    }
+
+    @Test
+    void profileMatchWithDefaultSlotsScoresTimeAndRaisesCap() {
+        MatchDTO match = service.matchProfile(team(), List.of("Java"), "2024级", "计算机科学与技术",
+                List.of("MON_EVENING", "SAT_AM"), NOW);
+        // 时间 Jaccard 2/3 → round(10)=10；上限升到 50（03 §8.4）
+        assertEquals(10, facts(match).get("TIME_OVERLAP").weight());
+        assertEquals("PROFILE", match.source());
+        assertEquals(50, match.maxScore());
     }
 
     @Test

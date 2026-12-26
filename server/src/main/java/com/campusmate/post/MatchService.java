@@ -3,6 +3,7 @@ package com.campusmate.post;
 import com.campusmate.post.dto.MatchDTO;
 import com.campusmate.post.dto.MatchFactDTO;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -43,6 +44,15 @@ public class MatchService {
         return slot != null && SLOT_PATTERN.matcher(slot).matches();
     }
 
+    /** 招募帖的匹配输入；course 目标年级/专业可空（课程行不存在时）。 */
+    public static TeamInput teamInput(com.campusmate.post.entity.TeamPost post, List<String> skills,
+                                      List<String> slots, com.campusmate.course.entity.Course course) {
+        return new TeamInput(post.getCourseId(),
+                course == null ? null : course.getTargetGrade(),
+                course == null ? null : course.getTargetMajor(),
+                skills, post.getRoleRequirements(), slots, post.getCreatedAt(), post.getExpiresAt());
+    }
+
     /** 招募帖 ↔ 求组帖匹配，新鲜度取求组帖（发起者看候选的方向） */
     public MatchDTO match(TeamInput team, SeekInput seek, LocalDateTime now) {
         return match(team, seek, now, true);
@@ -80,13 +90,19 @@ public class MatchService {
             facts.add(new MatchFactDTO("SKILL_OVERLAP", skillScore, "技能匹配 " + overlap + "/" + required.size()));
         }
 
-        // 角色匹配：20 / 10 / 0
+        // 角色匹配：20 / 10 / 0；未填写是「信息不足」，与填写后不匹配区分（03 §8.2）
         int roleScore = roleScore(team.roleRequirements(), seek.expectedRole());
-        facts.add(new MatchFactDTO("ROLE_MATCH", roleScore, switch (roleScore) {
-            case 20 -> "期望角色与团队需求一致";
-            case 10 -> "期望角色与团队需求部分匹配";
-            default -> "期望角色暂未匹配";
-        }));
+        String roleDetail;
+        if (!StringUtils.hasText(team.roleRequirements()) || !StringUtils.hasText(seek.expectedRole())) {
+            roleDetail = "团队需求或期望角色未填写（信息不足）";
+        } else {
+            roleDetail = switch (roleScore) {
+                case 20 -> "期望角色与团队需求一致";
+                case 10 -> "期望角色与团队需求部分匹配";
+                default -> "期望角色与团队需求不匹配";
+            };
+        }
+        facts.add(new MatchFactDTO("ROLE_MATCH", roleScore, roleDetail));
 
         // 时间重叠：15 × Jaccard
         List<String> teamSlots = team.timeSlots() == null ? List.of() : team.timeSlots();
@@ -118,23 +134,30 @@ public class MatchService {
             }));
         }
 
-        // 新鲜度：5 × (1 - 已过天数/有效期天数)，夹在 0–5
+        // 新鲜度：5 × (1 - 已过天数/有效期天数)，夹在 0–5；补列事实保证明细合计=总分（03 §8.2）
         LocalDateTime created = freshOnSeek ? seek.createdAt() : team.createdAt();
         LocalDateTime expires = freshOnSeek ? seek.expiresAt() : team.expiresAt();
         int freshScore = freshnessScore(created, expires, now);
+        facts.add(new MatchFactDTO("FRESHNESS", freshScore,
+                freshScore > 0 ? "帖子较新" : "帖子发布较早，新鲜度较低"));
 
         int score = Math.min(100, courseScore + skillScore + roleScore + timeScore + gradeScore + freshScore);
         String reason = buildReason(facts);
-        return new MatchDTO(score, facts, reason, "TEMPLATE");
+        return new MatchDTO(score, facts, reason, "TEMPLATE",
+                MatchDTO.SOURCE_SEEK_POST, 100);
     }
 
     /**
-     * 个人资料视角的简化匹配（03 §8.4）：没有求组帖时，用技能 + 年级/专业计算；
-     * 课程/角色/时间按 0 分并在 facts 里说明「信息不足」。
+     * 个人资料视角的简化匹配（03 §8.4）：没有求组帖时，用技能 + 年级/专业 + 个人默认时段计算；
+     * 课程/角色按 0 分并在 facts 里说明「信息不足」。
+     * 满分上限：无默认时段 35 / 有默认时段 50（source=PROFILE）。
      */
     public MatchDTO matchProfile(TeamInput team, List<String> skills, String grade, String major,
-                                 LocalDateTime now) {
-        return match(team, new SeekInput(null, skills, null, List.of(), grade, major, null, null), now, false);
+                                 List<String> timeSlots, LocalDateTime now) {
+        MatchDTO match = match(team, new SeekInput(null, skills, null, timeSlots, grade, major, null, null),
+                now, false);
+        return new MatchDTO(match.score(), match.facts(), match.reason(), match.reasonSource(),
+                MatchDTO.SOURCE_PROFILE, MatchDTO.profileMaxScore(timeSlots != null && !timeSlots.isEmpty()));
     }
 
     private static int roleScore(String roleRequirements, String expectedRole) {

@@ -26,6 +26,10 @@ public class User {
     private String avatarUrl;
     private String grade;
     private String major;
+
+    /** 个人默认可用时间片，JSON 数组文本（03 §8.4，无求组帖时参与匹配） */
+    private String timeSlots;
+
     private UserStatus status;
     private LocalDateTime lastLoginAt;
 
@@ -97,6 +101,14 @@ public class User {
 
     public void setMajor(String major) {
         this.major = major;
+    }
+
+    public String getTimeSlots() {
+        return timeSlots;
+    }
+
+    public void setTimeSlots(String timeSlots) {
+        this.timeSlots = timeSlots;
     }
 
     public UserStatus getStatus() {

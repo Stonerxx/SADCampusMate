@@ -198,12 +198,18 @@ public class SeekPostService {
                 List<String> skills = skillsMap.getOrDefault(p.getId(), List.of());
                 List<String> slots = json.readStringList(p.getTimeSlots());
                 Integer matchScore = null;
+                String matchSource = null;
+                Integer matchMax = null;
                 if (teamPost != null) {
-                    matchScore = matchScore(teamPost, p, skills, slots);
+                    MatchDTO m = match(teamPost, p, skills, slots);
+                    matchScore = m.score();
+                    matchSource = m.source();
+                    matchMax = m.maxScore();
                 }
                 items.add(new PostSummaryDTO(p.getId(), "SEEK", p.getTitle(), null, p.getTargetCourseId(),
                         assembler.course(p.getTargetCourseId()), authors.get(p.getAuthorId()), skills, slots,
-                        null, 0, 0, null, p.getExpiresAt(), p.getStatus().name(), matchScore, p.getCreatedAt()));
+                        null, 0, 0, null, p.getExpiresAt(), p.getStatus().name(),
+                        matchScore, matchSource, matchMax, p.getCreatedAt()));
             }
         }
         return PageResult.of(page, items);
@@ -385,10 +391,6 @@ public class SeekPostService {
         return matchService.match(team, seek, LocalDateTime.now(), true);
     }
 
-    private int matchScore(TeamPost teamPost, SeekPost seekPost, List<String> skills, List<String> slots) {
-        return match(teamPost, seekPost, skills, slots).score();
-    }
-
     // ============================== 定时任务（内部，X-JOB-TOKEN） ==============================
 
     /**
@@ -518,7 +520,7 @@ public class SeekPostService {
                                      List<String> slots, Integer matchScore) {
         return new PostSummaryDTO(post.getId(), "SEEK", post.getTitle(), null, post.getTargetCourseId(),
                 assembler.course(post.getTargetCourseId()), author, skills, slots, null, 0, 0, null,
-                post.getExpiresAt(), post.getStatus().name(), matchScore, post.getCreatedAt());
+                post.getExpiresAt(), post.getStatus().name(), matchScore, null, null, post.getCreatedAt());
     }
 
     private static String trimToNull(String s) {

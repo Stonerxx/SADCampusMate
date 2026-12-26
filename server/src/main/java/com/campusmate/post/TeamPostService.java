@@ -42,9 +42,7 @@ import com.campusmate.recruit.mapper.ApplicationMapper;
 import com.campusmate.recruit.mapper.InvitationMapper;
 import com.campusmate.recruit.mapper.MembershipMapper;
 import com.campusmate.user.entity.User;
-import com.campusmate.user.entity.UserSkill;
 import com.campusmate.user.mapper.UserMapper;
-import com.campusmate.user.mapper.UserSkillMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -83,9 +81,9 @@ public class TeamPostService {
     private final InvitationMapper invitationMapper;
     private final CourseMapper courseMapper;
     private final UserMapper userMapper;
-    private final UserSkillMapper userSkillMapper;
     private final PostAssembler assembler;
     private final MatchService matchService;
+    private final StudentMatchService studentMatchService;
     private final MessageService messageService;
     private final ContactService contactService;
     private final ContentSafetyService contentSafety;
@@ -94,8 +92,9 @@ public class TeamPostService {
     public TeamPostService(TeamPostMapper teamPostMapper, SeekPostMapper seekPostMapper,
                            PostSkillMapper postSkillMapper, MembershipMapper membershipMapper,
                            ApplicationMapper applicationMapper, InvitationMapper invitationMapper,
-                           CourseMapper courseMapper, UserMapper userMapper, UserSkillMapper userSkillMapper,
-                           PostAssembler assembler, MatchService matchService, MessageService messageService,
+                           CourseMapper courseMapper, UserMapper userMapper,
+                           PostAssembler assembler, MatchService matchService,
+                           StudentMatchService studentMatchService, MessageService messageService,
                            ContactService contactService, ContentSafetyService contentSafety, JsonUtil json) {
         this.teamPostMapper = teamPostMapper;
         this.seekPostMapper = seekPostMapper;
@@ -105,9 +104,9 @@ public class TeamPostService {
         this.invitationMapper = invitationMapper;
         this.courseMapper = courseMapper;
         this.userMapper = userMapper;
-        this.userSkillMapper = userSkillMapper;
         this.assembler = assembler;
         this.matchService = matchService;
+        this.studentMatchService = studentMatchService;
         this.messageService = messageService;
         this.contactService = contactService;
         this.contentSafety = contentSafety;
@@ -212,6 +211,15 @@ public class TeamPostService {
             qw.isNotNull(TeamPost::getTimeSlots).ne(TeamPost::getTimeSlots, "[]");
         }
 
+        // 时间片筛选（与 /seek-posts 同口径：JSON 数组文本包含匹配）
+        if (StringUtils.hasText(q.timeSlot())) {
+            String slot = q.timeSlot().trim();
+            if (!MatchService.isValidSlot(slot)) {
+                throw new BizException(ErrorCode.VALIDATION_ERROR, "timeSlot 参数不正确");
+            }
+            qw.like(TeamPost::getTimeSlots, "\"" + slot + "\"");
+        }
+
         // keyword：标题/角色要求/课程名/技能（不搜 description，契约 §2.3 注）
         if (StringUtils.hasText(q.q())) {
             String keyword = q.q().trim();
@@ -229,7 +237,21 @@ public class TeamPostService {
         }
 
         Page<TeamPost> page = teamPostMapper.selectPage(new Page<>(q.page(), q.size()), qw);
-        return PageResult.of(page, toSummaries(page.getRecords(), loadProfile(viewerId), null));
+        return PageResult.of(page, toSummaries(page.getRecords(), matchCtx(viewerId)));
+    }
+
+    /** 列表匹配上下文：个人资料 + 每门课程最近有效求组帖（03 §8.4 统一口径） */
+    private MatchCtx matchCtx(Long viewerId) {
+        if (viewerId == null) {
+            return null;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        return new MatchCtx(studentMatchService.profile(viewerId),
+                studentMatchService.latestValidSeekByCourse(viewerId, now));
+    }
+
+    private record MatchCtx(StudentMatchService.StudentProfile profile,
+                            Map<Long, SeekPost> seekByCourse) {
     }
 
     // ============================== 详情 ==============================
@@ -500,7 +522,7 @@ public class TeamPostService {
                 .eq(SeekPost::getAuthorId, userId)
                 .orderByDesc(SeekPost::getCreatedAt)
                 .last("LIMIT 200"));
-        List<PostSummaryDTO> all = new ArrayList<>(toSummaries(teamPosts, loadProfile(userId), null));
+        List<PostSummaryDTO> all = new ArrayList<>(toSummaries(teamPosts, matchCtx(userId)));
         all.addAll(toSeekSummaries(seekPosts, null));
         all.sort(Comparator.comparing(PostSummaryDTO::createdAt, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(PostSummaryDTO::id, Comparator.reverseOrder()));
@@ -680,66 +702,30 @@ public class TeamPostService {
         return teamPostMapper.update(null, uw);
     }
 
-    /** 匹配用的个人资料快照（避免列表逐帖查库） */
-    private record Profile(String grade, String major, List<String> skills) {
-    }
-
-    private Profile loadProfile(Long userId) {
-        if (userId == null) {
-            return null;
-        }
-        User viewer = userMapper.selectById(userId);
-        if (viewer == null) {
-            return new Profile(null, null, List.of());
-        }
-        List<String> skills = userSkillMapper.selectList(new LambdaQueryWrapper<UserSkill>()
-                        .eq(UserSkill::getUserId, userId))
-                .stream().map(UserSkill::getSkillName).toList();
-        return new Profile(viewer.getGrade(), viewer.getMajor(), skills);
-    }
-
     /** 招募帖的匹配输入；course 目标年级/专业由调用方批量传入。 */
     private MatchService.TeamInput teamInput(TeamPost post, List<String> skills, List<String> slots,
                                              Course course) {
-        return new MatchService.TeamInput(post.getCourseId(),
-                course == null ? null : course.getTargetGrade(),
-                course == null ? null : course.getTargetMajor(),
-                skills, post.getRoleRequirements(), slots, post.getCreatedAt(), post.getExpiresAt());
+        return MatchService.teamInput(post, skills, slots, course);
     }
 
+    /**
+     * 登录用户对招募帖的匹配（03 §8.4 统一口径）：
+     * 指定求组帖 → 最近有效同课程求组帖 → 个人资料（含默认时段）。
+     */
     private MatchDTO matchFor(long viewerId, TeamPost post, List<String> skills, List<String> slots,
                               Long seekPostId) {
         Course course = courseMapper.selectById(post.getCourseId());
         MatchService.TeamInput team = teamInput(post, skills, slots, course);
-        if (seekPostId != null) {
-            SeekPost seek = seekPostMapper.selectById(seekPostId);
-            if (seek == null || !seek.getAuthorId().equals(viewerId)) {
-                throw new BizException(ErrorCode.FORBIDDEN, "只能使用自己的求组帖计算匹配");
-            }
-            Profile profile = loadProfile(viewerId);
-            MatchService.SeekInput seekInput = new MatchService.SeekInput(seek.getTargetCourseId(),
-                    assembler.postSkills(PostType.SEEK, seek.getId()), seek.getExpectedRole(),
-                    json.readStringList(seek.getTimeSlots()),
-                    profile == null ? null : profile.grade(), profile == null ? null : profile.major(),
-                    seek.getCreatedAt(), seek.getExpiresAt());
-            return matchService.match(team, seekInput, LocalDateTime.now(), false);
-        }
-        // 个人资料视角简化匹配（03 §8.4）
-        Profile profile = loadProfile(viewerId);
-        return matchService.matchProfile(team,
-                profile == null ? List.of() : profile.skills(),
-                profile == null ? null : profile.grade(), profile == null ? null : profile.major(),
+        return studentMatchService.match(viewerId, post.getCourseId(), team, seekPostId,
                 LocalDateTime.now());
     }
 
-    /** 列表批量匹配：profile 与课程信息已预加载。 */
+    /** 列表批量匹配：profile、每课程求组帖与课程信息已预加载。 */
     private MatchDTO matchWith(TeamPost post, List<String> skills, List<String> slots,
-                               Profile profile, Map<Long, Course> courses) {
+                               MatchCtx ctx, Map<Long, Course> courses) {
         MatchService.TeamInput team = teamInput(post, skills, slots, courses.get(post.getCourseId()));
-        return matchService.matchProfile(team,
-                profile == null ? List.of() : profile.skills(),
-                profile == null ? null : profile.grade(), profile == null ? null : profile.major(),
-                LocalDateTime.now());
+        SeekPost seek = ctx.seekByCourse().get(post.getCourseId());
+        return studentMatchService.matchWith(ctx.profile(), seek, team, LocalDateTime.now());
     }
 
     private void savePostSkills(long postId, List<String> skills) {
@@ -790,7 +776,7 @@ public class TeamPostService {
         }
     }
 
-    private List<PostSummaryDTO> toSummaries(List<TeamPost> posts, Profile profile, Long seekPostId) {
+    private List<PostSummaryDTO> toSummaries(List<TeamPost> posts, MatchCtx ctx) {
         if (posts.isEmpty()) {
             return List.of();
         }
@@ -808,13 +794,19 @@ public class TeamPostService {
             List<String> slots = json.readStringList(p.getTimeSlots());
             List<String> skills = skillsMap.getOrDefault(p.getId(), List.of());
             Integer matchScore = null;
-            if (profile != null && seekPostId == null) {
-                matchScore = matchWith(p, skills, slots, profile, courseRows).score();
+            String matchSource = null;
+            Integer matchMax = null;
+            if (ctx != null) {
+                MatchDTO match = matchWith(p, skills, slots, ctx, courseRows);
+                matchScore = match.score();
+                matchSource = match.source();
+                matchMax = match.maxScore();
             }
             result.add(new PostSummaryDTO(p.getId(), "TEAM", p.getTitle(), p.getCourseId(), null,
                     courses.get(p.getCourseId()), authors.get(p.getAuthorId()), skills, slots,
                     p.getLocation(), p.getMemberCount(), p.getCapacity(), p.getDeadline(),
-                    p.getExpiresAt(), p.getStatus().name(), matchScore, p.getCreatedAt()));
+                    p.getExpiresAt(), p.getStatus().name(), matchScore, matchSource, matchMax,
+                    p.getCreatedAt()));
         }
         return result;
     }
@@ -833,7 +825,9 @@ public class TeamPostService {
                     assembler.course(p.getTargetCourseId()), authors.get(p.getAuthorId()),
                     skillsMap.getOrDefault(p.getId(), List.of()), json.readStringList(p.getTimeSlots()),
                     null, 0, 0, null, p.getExpiresAt(), p.getStatus().name(),
-                    match == null ? null : match.score(), p.getCreatedAt()));
+                    match == null ? null : match.score(),
+                    match == null ? null : match.source(),
+                    match == null ? null : match.maxScore(), p.getCreatedAt()));
         }
         return result;
     }
@@ -843,7 +837,7 @@ public class TeamPostService {
         return new PostSummaryDTO(post.getId(), "TEAM", post.getTitle(), post.getCourseId(), null,
                 assembler.course(post.getCourseId()), author, skills, slots, post.getLocation(),
                 post.getMemberCount(), post.getCapacity(), post.getDeadline(), post.getExpiresAt(),
-                post.getStatus().name(), matchScore, post.getCreatedAt());
+                post.getStatus().name(), matchScore, null, null, post.getCreatedAt());
     }
 
     private static String trimToNull(String s) {
