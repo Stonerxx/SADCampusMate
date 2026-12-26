@@ -1,4 +1,5 @@
 const api = require('../../services/api');
+const auth = require('../../services/auth');
 const fmt = require('../../utils/format');
 
 const DAYS = [
@@ -274,8 +275,10 @@ Page({
     if (this.data.polishing) return;
 
     this.setData({ polishing: true });
-    api
-      .polishIntro(intro)
+    auth
+      .ensureLogin()
+      .catch(() => null)
+      .then(() => api.polishIntro(intro))
       .then((res) => {
         this.setData({
           polishing: false,
@@ -398,34 +401,35 @@ Page({
     const days = this.data.validityDays[this.data.validityIndex];
     this.setData({ submitting: true });
 
-    let task;
-    if (this.data.type === 'TEAM') {
-      task = api.createTeamPost({
-        courseId: form.courseId,
-        title: form.title.trim(),
-        description: form.description.trim(),
-        capacity: form.capacity,
-        roleRequirements: form.roleRequirements.trim(),
-        skills: this.data.skills,
-        timeSlots: this.data.timeSlots,
-        location: form.location.trim(),
-        deadline: fmt.deadlineToIso(form.deadline),
-        validityDays: days
-      });
-    } else {
-      task = api.createSeekPost({
-        targetCourseId: form.courseId,
-        title: form.title.trim(),
-        intro: form.intro.trim(),
-        expectedRole: form.expectedRole.trim(),
-        skills: this.data.skills,
-        timeSlots: this.data.timeSlots,
-        acceptInvitation: this.data.acceptInvitation,
-        validityDays: days
-      });
-    }
-
-    task
+    auth
+      .ensureLogin()
+      .catch(() => null)
+      .then(() => {
+        if (this.data.type === 'TEAM') {
+          return api.createTeamPost({
+            courseId: form.courseId,
+            title: form.title.trim(),
+            description: form.description.trim(),
+            capacity: form.capacity,
+            roleRequirements: form.roleRequirements.trim(),
+            skills: this.data.skills,
+            timeSlots: this.data.timeSlots,
+            location: form.location.trim(),
+            deadline: fmt.deadlineToIso(form.deadline),
+            validityDays: days
+          });
+        }
+        return api.createSeekPost({
+          targetCourseId: form.courseId,
+          title: form.title.trim(),
+          intro: form.intro.trim(),
+          expectedRole: form.expectedRole.trim(),
+          skills: this.data.skills,
+          timeSlots: this.data.timeSlots,
+          acceptInvitation: this.data.acceptInvitation,
+          validityDays: days
+        });
+      })
       .then(() => {
         const app = getApp();
         if (app && app.globalData) {

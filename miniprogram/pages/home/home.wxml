@@ -20,7 +20,7 @@
       <text class="search__icon">⌕</text>
       <input
         class="search__input"
-        placeholder="搜索课程 / 技能 / 关键词"
+        placeholder="搜索标题 / 课程 / 角色"
         placeholder-class="search__placeholder"
         value="{{keyword}}"
         confirm-type="search"
@@ -215,7 +215,7 @@
       </view>
     </view>
 
-    <view class="sheet__label">时间</view>
+    <view class="sheet__label">时间（仅找团队）</view>
     <view class="pills">
       <view
         class="pill {{filterTime === item.value ? 'pill--active' : ''}}"
@@ -227,6 +227,7 @@
         {{item.label}}
       </view>
     </view>
+    <view class="sheet__hint">时间筛选只作用于“正在找队的个人”；团队招募按课程、技能和关键词筛选。</view>
 
     <view class="sheet__actions">
       <view class="btn btn--ghost sheet__btn" bindtap="onResetFilters">重置</view>

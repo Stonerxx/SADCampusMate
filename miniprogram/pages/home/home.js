@@ -163,16 +163,28 @@ Page({
       keyword: this.data.keyword.trim(),
       courseId: this.data.filterCourseId || undefined,
       skill: this.data.filterSkill || undefined,
-      timeSlot: this.data.filterTime || undefined,
       page: 1,
       size: 20
     };
+    // 后端 /team-posts 暂不支持 timeSlot；时间筛选只作用于 /seek-posts
+    const seekParams = Object.assign({}, params, {
+      timeSlot: this.data.filterTime || undefined
+    });
 
     this.setData({ loading: true, error: '' });
 
-    Promise.all([api.listTeamPosts(params), api.listSeekPosts(params)])
+    // 先等登录态就绪，列表里的 matchScore 才会按当前用户计算
+    auth
+      .ensureLogin()
+      .catch(function () {
+        return null;
+      })
+      .then(() => {
+        if (seq !== this._seq) return null;
+        return Promise.all([api.listTeamPosts(params), api.listSeekPosts(seekParams)]);
+      })
       .then((results) => {
-        if (seq !== this._seq) return;
+        if (!results || seq !== this._seq) return;
         const teamRes = results[0] || {};
         const seekRes = results[1] || {};
         this.setData({

@@ -219,6 +219,38 @@ function polishIntro(text) {
   return request('/ai/polish', { method: 'POST', data: { text: text } });
 }
 
+function getMyPosts(params) {
+  if (config.mode === 'mock') return mock.getMyPosts(params);
+  return request('/me/posts' + buildQuery(params));
+}
+
+function getNotificationSettings() {
+  if (config.mode === 'mock') return mock.getNotificationSettings();
+  return request('/notifications/settings');
+}
+
+function subscribeNotifications(templates) {
+  if (config.mode === 'mock') return mock.subscribeNotifications(templates);
+  return request('/notifications/subscribe', {
+    method: 'POST',
+    data: { templates: templates }
+  });
+}
+
+function getContacts(teamPostId) {
+  if (config.mode === 'mock') return mock.getContacts(teamPostId);
+  return request('/team-posts/' + teamPostId + '/contacts');
+}
+
+function getMatchReason(teamPostId, seekPostId) {
+  if (config.mode === 'mock') {
+    return Promise.resolve({ reason: '', reasonSource: 'TEMPLATE' });
+  }
+  const body = { teamPostId: teamPostId };
+  if (seekPostId) body.seekPostId = seekPostId;
+  return request('/ai/match-reason', { method: 'POST', data: body });
+}
+
 module.exports = {
   getToken: getToken,
   getRefreshToken: getRefreshToken,
@@ -234,7 +266,12 @@ module.exports = {
   createTeamPost: createTeamPost,
   createSeekPost: createSeekPost,
   applyToTeam: applyToTeam,
-  polishIntro: polishIntro
+  polishIntro: polishIntro,
+  getMyPosts: getMyPosts,
+  getNotificationSettings: getNotificationSettings,
+  subscribeNotifications: subscribeNotifications,
+  getContacts: getContacts,
+  getMatchReason: getMatchReason
 };
 
 // 个人中心与组队业务共用原有认证、刷新及错误处理。

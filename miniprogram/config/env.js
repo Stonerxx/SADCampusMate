@@ -4,7 +4,7 @@
  * - local ：连本地 Spring Boot（http://localhost:8080），开发者工具需勾选“不校验合法域名”
  * - cloud ：连微信云托管，用 wx.cloud.callContainer（需填 cloud.envId + 小程序 AppID）
  *
- * 第一版默认 mock；后端接口就绪后改成 local/cloud。
+ * 后端已实现：默认仍用 mock 方便演示；本地联调改 local，云托管部署改 cloud。
  */
 const MODE = 'mock'; // 'mock' | 'local' | 'cloud'
 
@@ -27,7 +27,7 @@ module.exports = {
     latency: 220
   },
 
-  // 微信订阅消息模板（在公众平台申请后填；留空则只走站内消息）
+  // 订阅消息模板兜底：优先用后端 GET /notifications/settings 返回的 templateId
   subscribeTemplateIds: {
     applicationResult: ''
   },
