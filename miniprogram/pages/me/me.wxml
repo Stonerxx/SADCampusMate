@@ -34,7 +34,6 @@
       <view class="head">课程管理</view>
       <view class="line" data-path="course-import" bindtap="open">课程目录导入<text class="muted">›</text></view>
     </view>
-    <button wx:if="{{demo}}" class="large" bindtap="demoRole">模拟模式 · {{user.role === 'ADMIN' ? '移除' : '添加'}}课程管理权限</button>
     <button class="large secondary" bindtap="logout" disabled="{{busy}}">退出登录</button>
   </block>
   <button wx:else loading="{{busy}}" bindtap="onShow">重新登录</button>

@@ -3,7 +3,7 @@ const api = require('../../services/api');
 const { run, go } = require('../../utils/workspace');
 
 Page({
-  data: { demo: require('../../config/env').mode === 'mock', user: null },
+  data: { user: null },
   onShow() {
     return run(this, async () => {
       const user = await api.getMe();
@@ -15,12 +15,6 @@ Page({
   open(e) {
     const [page, query] = e.currentTarget.dataset.path.split('?');
     go(page, query ? '?' + query : '');
-  },
-  demoRole() {
-    if (!this.data.demo || this.data.busy) return;
-    const mock = require('../../services/mock');
-    mock.currentUser.role = mock.currentUser.role === 'ADMIN' ? 'STUDENT' : 'ADMIN';
-    return this.onShow();
   },
   async logout() {
     await auth.logout();
