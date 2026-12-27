@@ -64,7 +64,7 @@ mvn spring-boot:run
 | 首页 | `pages/home/home` | 双信息流（招募团队 / 找团队）、搜索、筛选、卡片 |
 | 详情 | `pages/post-detail/post-detail` | 帖子详情、匹配分析、联系方式状态/查看、申请加入弹层；支持订阅消息跳转的 `teamPostId`/`seekPostId` 参数 |
 | 发布 | `pages/post-create/post-create` | 招募帖 / 求组帖表单、技能标签、时间片、有效期 |
-| 消息 | `pages/messages/messages` | 未读计数、全部已读、消息跳转、订阅管理 |
+| 消息 | `pages/messages/messages` | 未读计数、全部已读、消息跳转 |
 | 我的 | `pages/me/me` | 资料卡、我的组队入口、课程管理员入口 |
 | 资料与隐私 | `pages/profile/profile` | 年级选择、技能标签、联系方式及可见性 |
 | 我的帖子 | `pages/my-posts/my-posts` | 按招募帖/求组帖筛选，暂停、恢复、延期、关闭、解散及队友入口 |
@@ -94,6 +94,7 @@ mvn spring-boot:run
 - `timeSlot`（单个时间片）在 `/seek-posts` 与 `/team-posts` 均支持；首页时间筛选同时作用于招募帖和找团队帖。
 - 招募帖匹配统一口径：优先本人同课程有效求组帖（`seekPostId` 或自动取最近一条），没有时用个人资料（含 `/me` 的默认时段 `timeSlots`）；`match.source`（`SEEK_POST`/`PROFILE`）与 `match.maxScore`（100/35/50）标明来源与上限，首页列表与详情均展示。
 - 订阅消息跳转路径是 `pages/post-detail/post-detail?teamPostId=…` 或 `?seekPostId=…`，详情页已兼容。
+- 微信订阅授权在对应操作里按需触发：申请加入→审核结果（T2），发布招募帖→新申请（T1），发布求组帖→收到邀请（T3），发送邀请→邀请结果（T4）；消息页只展示站内消息。
 - 联系方式只在 `GET /team-posts/{id}/contacts` 返回；详情页仅在 `contactStatus=AVAILABLE` 时显示“查看”。
 - 前端 B 的个人中心、组队、消息和课程导入共用 `api.account` 等封装；申请审核列表后端已返回申请人技能与 `match`（UC-10 匹配度，与首页/详情同口径）。
 

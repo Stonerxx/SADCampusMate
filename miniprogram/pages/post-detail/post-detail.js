@@ -19,6 +19,7 @@ Page({
     contacts: [],
     contactsLoading: false,
     notifyTemplateId: '',
+    notifyRemaining: 0,
     user: null,
     userInitial: '孙'
   },
@@ -74,7 +75,10 @@ Page({
           return item.code === 'T2';
         });
         if (t2 && t2.templateId) {
-          this.setData({ notifyTemplateId: t2.templateId });
+          this.setData({
+            notifyTemplateId: t2.templateId,
+            notifyRemaining: Number(t2.remainingCount) || 0
+          });
         }
       })
       .catch(() => {});
@@ -272,7 +276,17 @@ Page({
       });
       return;
     }
-    this.setData({ showSubscribe: true });
+    if (this.hasSubscribePrompt()) this.setData({ showSubscribe: true });
+    else this.openApply();
+  },
+
+  hasSubscribePrompt() {
+    const templateId =
+      this.data.notifyTemplateId ||
+      (config.subscribeTemplateIds &&
+        config.subscribeTemplateIds.applicationResult) ||
+      '';
+    return config.mode !== 'mock' && !!templateId && !(this.data.notifyRemaining > 0);
   },
 
   onSubscribeAllow() {
