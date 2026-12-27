@@ -7,7 +7,6 @@ function decorate(p) {
   const active = ['ACTIVE', 'RECRUITING', 'PAUSED'].includes(p.status);
   const ended = team && !p.memberCount;
   const actions = [];
-  if (team) actions.push(['sent', '已发邀请']);
   if (active) {
     actions.push(p.status === 'PAUSED' ? ['resume', '恢复'] : ['pause', '暂停']);
     actions.push(['close', team ? '关闭招募' : '关闭求组']);
@@ -24,10 +23,19 @@ function decorate(p) {
 
 Page({
   data: { tabs: ['全部', '进行中', '已结束'], tab: 0, posts: [], expanded: '' },
+  onLoad(options) {
+    const type = options && options.type;
+    this.typeFilter = ['TEAM', 'SEEK'].includes(type) ? type : '';
+    if (this.typeFilter) {
+      wx.setNavigationBarTitle({ title: this.typeFilter === 'TEAM' ? '我的招募帖' : '我的求组帖' });
+    }
+  },
   onShow() { return run(this, () => this.load()); },
   onPullDownRefresh() { this.onShow(); },
   async load() {
-    this.posts = (await all('/me/posts')).map(decorate);
+    this.posts = (await all('/me/posts'))
+      .filter(p => !this.typeFilter || p.type === this.typeFilter)
+      .map(decorate);
     this.filter(this.data.tab);
   },
   filter(tab) {

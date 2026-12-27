@@ -16,6 +16,7 @@ async function membership(id) {
 
 const modes = {
   review: ['审核申请', 'applications'], sent: ['已发邀请', 'invitations'],
+  outbox: ['我发出的邀请', null],
   mine: ['我发出的申请', '/me/applications'], inbox: ['收到的邀请', '/me/invitations']
 };
 const labels = { PENDING: '待处理', APPROVED: '已通过', ACCEPTED: '已接受',
@@ -37,10 +38,24 @@ Page({
   async load() {
     this.setData({ contacts: null });
     const mode = this.mode;
-    const route = modes[mode][1];
-    const owner = !route.startsWith('/');
-    const base = '/team-posts/' + this.team;
-    const records = owner ? await api.account(base + '/' + route) : await all(route);
+    let records;
+    if (mode === 'outbox') {
+      const posts = (await all('/me/posts')).filter(p => p.type === 'TEAM');
+      const groups = await mapLimited(posts, async p => {
+        try {
+          const rows = await api.account('/team-posts/' + p.id + '/invitations');
+          return rows.map(r => ({ ...r, teamPostId: p.id, teamPostTitle: p.title }));
+        } catch (err) {
+          return [];
+        }
+      });
+      records = groups.flat();
+    } else {
+      const route = modes[mode][1];
+      const owner = !route.startsWith('/');
+      const base = '/team-posts/' + this.team;
+      records = owner ? await api.account(base + '/' + route) : await all(route);
+    }
     let canReview = false;
     if (mode === 'review') {
       const post = await api.getTeamPost(this.team);

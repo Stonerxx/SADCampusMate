@@ -146,6 +146,11 @@ async function main() {
   posts.filter(2);
   assert.equal(posts.data.expanded,'');
   posts.filter(0);
+  const seekOnly = page('my-posts');
+  seekOnly.onLoad({ type:'SEEK' });
+  await seekOnly.onShow();
+  assert.ok(seekOnly.data.posts.length > 0);
+  assert.ok(seekOnly.data.posts.every(p => !p.team));
   const review = page('records');
   review.onLoad({ mode:'review',team:'901' });
   await review.onShow();
@@ -174,6 +179,12 @@ async function main() {
   assert.equal(invite.data.choice.team,901);
   await invite.send();
   assert.ok(invite.data.sent);
+  const outbox = page('records');
+  outbox.onLoad({ mode:'outbox' });
+  await outbox.onShow();
+  assert.equal(outbox.data.items.length, 1);
+  assert.equal(outbox.data.items[0].teamId, 901);
+  assert.equal(outbox.data.items[0].teamPostTitle, '数据库系统 · 校园导航项目');
   const sent = page('records');
   sent.onLoad({mode:'sent',team:'901'});
   await sent.onShow();

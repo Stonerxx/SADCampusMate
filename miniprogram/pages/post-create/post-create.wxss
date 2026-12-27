@@ -99,14 +99,6 @@
   color: #2f6fed;
 }
 
-.ai-card__tag {
-  padding: 4rpx 12rpx;
-  border-radius: 999rpx;
-  background: #fff;
-  color: #8a94a6;
-  font-size: 20rpx;
-}
-
 .ai-card__text {
   margin-top: 12rpx;
   padding: 18rpx;
@@ -326,13 +318,6 @@
 .skill-input.is-error .input {
   border: 2rpx solid #f04438;
   background: #fff5f4;
-}
-
-.create-tip {
-  padding: 28rpx 40rpx;
-  color: #a6afbf;
-  font-size: 22rpx;
-  text-align: center;
 }
 
 .create-bottom {

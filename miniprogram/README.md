@@ -65,11 +65,11 @@ mvn spring-boot:run
 | 详情 | `pages/post-detail/post-detail` | 帖子详情、匹配分析、联系方式状态/查看、申请加入弹层；支持订阅消息跳转的 `teamPostId`/`seekPostId` 参数 |
 | 发布 | `pages/post-create/post-create` | 招募帖 / 求组帖表单、技能标签、时间片、有效期 |
 | 消息 | `pages/messages/messages` | 未读计数、全部已读、消息跳转、订阅管理 |
-| 我的 | `pages/me/me` | 个人资料、组队记录、课程管理员入口 |
+| 我的 | `pages/me/me` | 资料卡、我的组队入口、课程管理员入口 |
 | 资料与隐私 | `pages/profile/profile` | 年级选择、技能标签、联系方式及可见性 |
-| 我的帖子 | `pages/my-posts/my-posts` | 暂停、恢复、延期、关闭、解散及队友入口 |
+| 我的帖子 | `pages/my-posts/my-posts` | 按招募帖/求组帖筛选，暂停、恢复、延期、关闭、解散及队友入口 |
 | 收到的入队申请 | `pages/received/received` | 按招募帖汇总待审核数量 |
-| 申请与邀请 | `pages/records/records` | 审批、接受、拒绝、退出及历史记录 |
+| 申请与邀请 | `pages/records/records` | 我发出的申请、收到的邀请、收到的入队申请、我发出的邀请及历史记录 |
 | 邀请同学 | `pages/invite/invite` | 选择候选人并发送邀请 |
 | 查看队友 | `pages/team/team` | 查看当前成员授权公开的联系方式 |
 | 课程导入 | `pages/course-import/course-import` | 管理员上传 CSV、查看导入历史 |
