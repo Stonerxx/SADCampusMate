@@ -23,7 +23,7 @@ const labels = { PENDING: '待处理', APPROVED: '已通过', ACCEPTED: '已接�
   REJECTED: '已拒绝', INVALIDATED: '已失效', WITHDRAWN: '已撤回' };
 
 Page({
-  data: { contacts: null, tab: 0, tabs: ['全部', '待处理', '已确认', '其他'], items: [] },
+  data: { failedTeams: [], contacts: null, tab: 0, tabs: ['全部', '待处理', '已确认', '其他'], items: [] },
   onLoad({ mode, team, focus }) {
     this.mode = modes[mode] ? mode : 'mine';
     this.team = Number(team);
@@ -35,21 +35,30 @@ Page({
   onHide() { this.setData({ contacts: null }); this.hidden = true; },
   onUnload() { this.hidden = true; },
   onPullDownRefresh() { this.onShow(); },
-  async load() {
+  retryTeam(e) {
+    const id = Number(e.currentTarget.dataset.id);
+    return run(this, () => this.load(id));
+  },
+  async load(retryId) {
     this.setData({ contacts: null });
     const mode = this.mode;
     let records;
     if (mode === 'outbox') {
-      const posts = (await all('/me/posts')).filter(p => p.type === 'TEAM');
-      const groups = await mapLimited(posts, async p => {
+      // 单帖重试复用其余组，完整刷新则重新获取帖子和邀请。
+      const teams = retryId ? this.outboxGroups :
+        (await all('/me/posts')).filter(p => p.type === 'TEAM').map(p => ({ id: p.id, title: p.title }));
+      this.outboxGroups = await mapLimited(teams, async team => {
+        if (retryId && team.id !== retryId) return team;
+        const { id, title } = team;
         try {
-          const rows = await api.account('/team-posts/' + p.id + '/invitations');
-          return rows.map(r => ({ ...r, teamPostId: p.id, teamPostTitle: p.title }));
+          const rows = await api.account('/team-posts/' + id + '/invitations');
+          return { id, title, rows: rows.map(r => ({ ...r, teamPostId: id, teamPostTitle: title })) };
         } catch (err) {
-          return [];
+          return { id, title, failed: true, rows: [] };
         }
       });
-      records = groups.flat();
+      this.setData({ failedTeams: this.outboxGroups.filter(team => team.failed) });
+      records = this.outboxGroups.flatMap(team => team.rows);
     } else {
       const route = modes[mode][1];
       const owner = !route.startsWith('/');

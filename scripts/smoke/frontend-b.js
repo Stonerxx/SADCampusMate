@@ -36,12 +36,138 @@ function page(name) {
   return p;
 }
 const event = dataset => ({ currentTarget: { dataset } });
+async function messagePaging() {
+  const original = api.account;
+  const rows = Array.from({ length: 47 }, (_, i) => ({ id: i + 1, isRead: true, createdAt: '2026-12-27' }));
+  let offline = false;
+  api.account = async (url, method, query) => {
+    if (url === '/messages/unread-count') return { unread: 0 };
+    if (method === 'DELETE') {
+      const i = rows.findIndex(r => url === '/messages/' + r.id);
+      assert.ok(i >= 0);
+      rows.splice(i, 1);
+      return;
+    }
+    if (offline) throw new Error('加载失败');
+    const end = query.page * query.size;
+    return { items: rows.slice(end - query.size, end), hasNext: rows.length > end };
+  };
+  try {
+    const m = page('messages');
+    const verify = n => assert.deepEqual(m.data.items.map(r => r.id), rows.slice(0, n).map(r => r.id));
+    await m.onShow();
+    await m.remove(event({ i: 0 }));
+    verify(20);
+    await m.onReachBottom();
+    verify(40);
+    offline = true;
+    await m.remove(event({ i: 4 }));
+    assert.equal(m.data.error, '加载失败');
+    verify(39);
+    offline = false;
+    await m.onReachBottom();
+    verify(40);
+    await m.remove(event({ i: 39 }));
+    verify(40);
+    await m.onReachBottom();
+    verify(44);
+    assert.equal(m.data.hasNext, false);
+    await m.remove(event({ i: 43 }));
+    verify(43);
+  } finally { api.account = original; }
+}
+
+async function outboxRetry() {
+  const original = api.account;
+  const failed = new Set([2]);
+  const calls = [];
+  api.account = async url => {
+    if (url === '/me/posts') return [1, 2].map(id => ({ id, type: 'TEAM', title: '团队' + id }));
+    const id = Number(url.split('/')[2]);
+    calls.push(id);
+    if (failed.has(id)) throw new Error('模拟断网');
+    return [{ id, status: 'PENDING', createdAt: '2026-12-27' }];
+  };
+  try {
+    const p = page('records');
+    p.onLoad({ mode: 'outbox' });
+    await p.onShow();
+    assert.deepEqual(p.data.items.map(r => r.teamId), [1]);
+    assert.equal(p.data.failedTeams[0].title, '团队2');
+    p.tab(event({ tab: 1 }));
+    failed.clear();
+    await p.retryTeam(event({ id: 2 }));
+    assert.deepEqual(calls, [1, 2, 2]);
+    assert.equal(p.data.tab, 1);
+    assert.deepEqual(p.data.items.map(r => r.teamId), [1, 2]);
+    assert.equal(p.data.failedTeams.length, 0);
+    failed.add(1);
+    failed.add(2);
+    await p.onShow();
+    assert.equal(p.data.failedTeams.length, 2);
+    assert.equal(p.data.items.length, 0);
+    failed.delete(1);
+    await p.retryTeam(event({ id: 1 }));
+    assert.deepEqual(p.data.failedTeams.map(r => r.id), [2]);
+    assert.deepEqual(p.data.items.map(r => r.teamId), [1]);
+  } finally { api.account = original; }
+}
+
+async function applicationSubscription() {
+  const previousMode = config.mode;
+  const original = api.subscribeNotifications;
+  const request = wx.requestSubscribeMessage;
+  try {
+    config.mode = 'local';
+    for (const outcome of ['accept', 'reject', 'fail', 'throw', 'unsupported', 'cancel']) {
+      const p = page('post-detail');
+      p.setData({ post: { canApply: true }, notifyTemplateId: 'result', notifyRemaining: 0 });
+      let opened = 0, requested = 0;
+      const reports = [];
+      const open = p.openApply.bind(p);
+      p.openApply = () => { opened++; open(); };
+      api.subscribeNotifications = async payload => { reports.push(payload); };
+      wx.requestSubscribeMessage = options => {
+        requested++;
+        if (outcome === 'throw') throw new Error('subscription unavailable');
+        queueMicrotask(() => {
+          if (outcome === 'fail') options.fail({});
+          else options.success({ result: outcome });
+          options.complete();
+        });
+      };
+      if (outcome === 'unsupported') delete wx.requestSubscribeMessage;
+      p.onApplyTap();
+      assert.equal(p.data.showSubscribe, true);
+      if (outcome === 'cancel') p.onSubscribeCancel();
+      else p.onSubscribeAllow();
+      await Promise.resolve();
+      assert.equal(requested, ['cancel', 'unsupported'].includes(outcome) ? 0 : 1, outcome);
+      assert.equal(opened, 1, outcome);
+      assert.equal(p.data.showApply, true);
+      assert.equal(p.data.showSubscribe, false);
+      assert.deepEqual(reports, outcome === 'accept' ? [[{ code: 'T2', count: 1 }]] : []);
+    }
+  } finally {
+    config.mode = previousMode;
+    api.subscribeNotifications = original;
+    if (request === undefined) delete wx.requestSubscribeMessage;
+    else wx.requestSubscribeMessage = request;
+  }
+}
+
 async function main() {
   config.mode = 'mock';
   for (const file of require(root + '/app.json').pages) {
     for (const suffix of ['js','json','wxml','wxss']) assert.ok(fs.existsSync(root + '/' + file + '.' + suffix));
   }
   await auth.ensureLogin();
+  await messagePaging();
+  console.log('PASS message pagination after deletion and failed refill');
+  await outboxRetry();
+  console.log('PASS outbox partial failure and per-team retry');
+  await applicationSubscription();
+  console.log('PASS application continues after subscription decisions and errors');
   const me = page('me');
   await me.onShow();
   const profile = page('profile');

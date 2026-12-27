@@ -2,18 +2,24 @@ const api = require('../../services/api');
 const { run, go, detail, confirm } = require('../../utils/workspace');
 const { dateTime } = require('../../utils/format');
 
+const PAGE_SIZE = 20;
+
 Page({
   data: { canRemove: true, items: [], unread: 0 },
   onShow() { return run(this, () => this.reload()); },
   onPullDownRefresh() { this.onShow(); },
   onReachBottom() {
-    if (this.data.hasNext) return run(this, () => this.list(this.page + 1));
+    if (this.data.hasNext) return run(this, () => this.loadMore());
+  },
+  loadMore() {
+    // 删除后末页可能不满，补齐失败时再次加载仍从这个缺口开始。
+    return this.list(Math.floor(this.data.items.length / PAGE_SIZE) + 1);
   },
   async list(page) {
-    const result = await api.account('/messages', 'GET', { page, size: 20 });
+    const result = await api.account('/messages', 'GET', { page, size: PAGE_SIZE });
     const items = result.items.map(m => ({ ...m, date: dateTime(m.createdAt) }));
-    this.page = page;
-    this.setData({ items: page === 1 ? items : this.data.items.concat(items), hasNext: result.hasNext });
+    const prefix = this.data.items.slice(0, (page - 1) * PAGE_SIZE);
+    this.setData({ items: prefix.concat(items), hasNext: result.hasNext });
   },
   async count() {
     const { unread } = await api.account('/messages/unread-count');
@@ -32,6 +38,8 @@ Page({
       if (!await confirm('移除已读消息？', '仅移除本人的这条消息副本，申请和邀请记录会保留。')) return;
       await api.account('/messages/' + m.id, 'DELETE');
       this.setData({ items: this.data.items.filter(item => item.id !== m.id) });
+      // 后续消息整体前移一位，只重取最后一个已加载页，保留前面的浏览位置。
+      if (this.data.hasNext) await this.loadMore();
     });
   },
   readAll() {
