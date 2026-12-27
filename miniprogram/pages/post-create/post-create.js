@@ -1,6 +1,7 @@
 const api = require('../../services/api');
 const auth = require('../../services/auth');
 const fmt = require('../../utils/format');
+const subscribe = require('../../utils/subscribe');
 
 const DAYS = [
   { day: 'MON', label: '周一' },
@@ -110,6 +111,19 @@ Page({
       expiresText: fmt.addDays(today, 15)
     });
     this.loadCourses();
+    this.loadNotifyTemplates();
+  },
+
+  loadNotifyTemplates() {
+    auth
+      .ensureLogin()
+      .catch(function () {
+        return null;
+      })
+      .then(() => subscribe.loadTemplates())
+      .then((templates) => {
+        this.notifyTemplates = templates || {};
+      });
   },
 
   loadCourses() {
@@ -397,10 +411,14 @@ Page({
       return;
     }
 
+    this.setData({ submitting: true });
+    const code = this.data.type === 'TEAM' ? 'T1' : 'T3';
+    subscribe.requestIfNeeded(this.notifyTemplates, code, () => this.publishPost());
+  },
+
+  publishPost() {
     const form = this.data.form;
     const days = this.data.validityDays[this.data.validityIndex];
-    this.setData({ submitting: true });
-
     auth
       .ensureLogin()
       .catch(() => null)

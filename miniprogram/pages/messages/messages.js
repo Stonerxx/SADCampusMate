@@ -1,10 +1,9 @@
 const api = require('../../services/api');
-const { run, go, detail, toast, confirm } = require('../../utils/workspace');
+const { run, go, detail, confirm } = require('../../utils/workspace');
 const { dateTime } = require('../../utils/format');
-const names = { T1:'新申请', T2:'审核结果', T3:'新邀请', T4:'邀请结果', T5:'到期与失效' };
 
 Page({
-  data: { canRemove: true, items: [], unread: 0, templates: [], expanded: false },
+  data: { canRemove: true, items: [], unread: 0 },
   onShow() { return run(this, () => this.reload()); },
   onPullDownRefresh() { this.onShow(); },
   onReachBottom() {
@@ -25,8 +24,6 @@ Page({
   async reload() {
     await this.list(1);
     await this.count();
-    const settings = await api.account('/notifications/settings');
-    this.setData({ templates: settings.map(t => ({ ...t, name: names[t.code] || t.code })) });
   },
   remove(e) {
     const m = this.data.items[e.currentTarget.dataset.i];
@@ -61,27 +58,6 @@ Page({
       } else if (p.teamPostId) detail(p.teamPostId);
       else if (p.seekPostId) detail(p.seekPostId, 'SEEK');
       else wx.showModal({ title: m.title, content: m.content, showCancel: false });
-    });
-  },
-  expand() { this.setData({ expanded: !this.data.expanded }); },
-  subscribe(e) {
-    const t = this.data.templates[e.currentTarget.dataset.i];
-    if (this.data.busy || this.granting) return;
-    if (!wx.requestSubscribeMessage) return toast('当前环境不支持微信订阅');
-    if (!t.templateId) return toast('尚未配置微信模板，请查看站内消息');
-    this.granting = true;
-    wx.requestSubscribeMessage({
-      tmplIds: [t.templateId],
-      success: res => {
-        if (res[t.templateId] !== 'accept') return toast('未授权，仍可查看站内消息');
-        run(this, async () => {
-          await api.account('/notifications/subscribe', 'POST', { templates: [{ code: t.code, count: 1 }] });
-          await this.reload();
-          toast('已授权一次');
-        });
-      },
-      fail: () => toast('授权未完成，请检查微信订阅设置'),
-      complete: () => { this.granting = false; }
     });
   }
 });

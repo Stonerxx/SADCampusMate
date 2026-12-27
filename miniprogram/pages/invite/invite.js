@@ -1,5 +1,6 @@
 const api = require('../../services/api');
 const fmt = require('../../utils/format');
+const subscribe = require('../../utils/subscribe');
 const { all, run, toast, go } = require('../../utils/workspace');
 
 Page({
@@ -23,6 +24,7 @@ Page({
       }
       this.setData({ choices });
       if (choices.length) this.select(0);
+      this.notifyTemplates = await subscribe.loadTemplates();
     });
   },
   select(index) {
@@ -33,8 +35,17 @@ Page({
   edit(e) { this.setData({ [e.currentTarget.dataset.key]: e.detail.value }); },
   send() {
     const { choice, role, message, sent } = this.data;
-    if (!choice || sent) return;
+    if (!choice || sent || this.data.busy || this.sending) return;
     if (!role.trim()) return toast('请填写邀请角色');
+    this.sending = true;
+    return new Promise((resolve) => {
+      subscribe.requestIfNeeded(this.notifyTemplates, 'T4', () => {
+        this.sending = false;
+        Promise.resolve(this.sendInvitation({ choice, role, message })).then(resolve, resolve);
+      });
+    });
+  },
+  sendInvitation({ choice, role, message }) {
     return run(this, async () => {
       await api.account('/team-posts/' + choice.team + '/invitations', 'POST',
         { seekPostId: choice.seek, role: role.trim(), message: message.trim() });
