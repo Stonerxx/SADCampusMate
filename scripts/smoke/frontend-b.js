@@ -227,7 +227,8 @@ async function main() {
   const admin = page('course-import');
   await admin.onShow();
   assert.equal(admin.data.allowed,false);
-  await me.demoRole();
+  require(root + '/services/mock').currentUser.role = 'ADMIN';
+  await me.onShow();
   await admin.onShow();
   assert.equal(admin.data.allowed,true);
   admin.setData({file:{name:'demo.csv'}});
