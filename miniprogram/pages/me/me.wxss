@@ -1,1 +1,27 @@
 @import "../../utils/workspace.wxss";
+
+.team-hub {
+  padding-bottom: 26rpx;
+}
+
+.team-hub__role {
+  margin-top: 24rpx;
+  color: var(--muted);
+  font-size: 24rpx;
+}
+
+.team-hub__links {
+  display: flex;
+  gap: 14rpx;
+  margin-top: 14rpx;
+}
+
+.team-hub__link {
+  flex: 1;
+  padding: 20rpx 6rpx;
+  border-radius: 16rpx;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 25rpx;
+  text-align: center;
+}

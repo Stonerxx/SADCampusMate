@@ -9,8 +9,26 @@
       <view class="actions"><text class="tag" wx:for="{{user.skills}}" wx:key="*this">{{item}}</text></view>
       <view class="hint" wx:if="{{!user.profileCompleted}}">补全年级、专业和技能后再参与组队</view>
     </view>
+    <view class="panel team-hub">
+      <view class="between">
+        <view class="head">我的组队</view>
+        <view class="state" data-path="my-posts" bindtap="open">全部帖子 ›</view>
+      </view>
+      <view class="team-hub__role">我找团队</view>
+      <view class="team-hub__links">
+        <view class="team-hub__link" data-path="my-posts?type=SEEK" bindtap="open">我的求组帖</view>
+        <view class="team-hub__link" data-path="records?mode=mine" bindtap="open">我发出的申请</view>
+        <view class="team-hub__link" data-path="records?mode=inbox" bindtap="open">收到的邀请</view>
+      </view>
+      <view class="team-hub__role">我招队员</view>
+      <view class="team-hub__links">
+        <view class="team-hub__link" data-path="my-posts?type=TEAM" bindtap="open">我的招募帖</view>
+        <view class="team-hub__link" data-path="received" bindtap="open">收到的入队申请</view>
+        <view class="team-hub__link" data-path="records?mode=outbox" bindtap="open">我发出的邀请</view>
+      </view>
+    </view>
     <view class="panel">
-      <view class="line" wx:for="{{entries}}" wx:key="index" bindtap="open" data-path="{{item[1]}}">{{item[0]}}<text class="muted">›</text></view>
+      <view class="line" data-path="profile" bindtap="open">资料与隐私<text class="muted">›</text></view>
     </view>
     <view class="panel" wx:if="{{user.role === 'ADMIN'}}">
       <view class="head">课程管理</view>

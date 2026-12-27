@@ -3,10 +3,7 @@ const api = require('../../services/api');
 const { run, go } = require('../../utils/workspace');
 
 Page({
-  data: { demo: require('../../config/env').mode === 'mock', user: null, entries: [
-    ['我的帖子', 'my-posts'], ['收到的入队申请', 'received'], ['我发出的申请', 'records?mode=mine'],
-    ['收到的邀请', 'records?mode=inbox'], ['资料与隐私', 'profile']
-  ] },
+  data: { demo: require('../../config/env').mode === 'mock', user: null },
   onShow() {
     return run(this, async () => {
       const user = await api.getMe();
