@@ -2,6 +2,12 @@
   <view wx:if="{{title}}" class="head">{{title}}</view>
   <view wx:if="{{paused}}" class="hint">招募已暂停，恢复后可继续审核。</view>
   <view class="tabs" style="margin-top:20rpx"><button wx:for="{{tabs}}" wx:key="*this" data-tab="{{index}}" class="{{tab === index ? 'solid' : ''}}" bindtap="tab">{{item}}</button></view>
+  <view wx:if="{{failedTeams.length}}" class="panel">
+    <view class="line" wx:for="{{failedTeams}}" wx:key="id">
+      <text>《{{item.title}}》的邀请加载失败</text>
+      <button class="btn btn--small btn--ghost" data-id="{{item.id}}" disabled="{{busy}}" bindtap="retryTeam">重试</button>
+    </view>
+  </view>
   <view class="panel" wx:for="{{items}}" wx:key="id">
     <view class="between"><view class="head">{{item.teamPostTitle || item.person.nickname}}</view><text class="state">{{item.label}}</text></view>
     <view class="hint" wx:if="{{item.person.nickname}}"><text wx:if="{{item.teamPostTitle}}">{{item.person.nickname}} · </text>{{item.person.grade}} {{item.person.major}}</view>
@@ -38,5 +44,5 @@
       <button wx:if="{{contacts.canLeave}}" class="red large" disabled="{{busy}}" data-id="{{item.teamId}}" bindtap="leave">退出团队</button>
     </block>
   </view>
-  <view class="empty" wx:if="{{error || !items.length}}" bindtap="onShow">{{error || (busy ? '加载中…' : '暂无相关记录')}}</view>
+  <view class="empty" wx:if="{{error || (!items.length && !failedTeams.length)}}" bindtap="onShow">{{error || (busy ? '加载中…' : '暂无相关记录')}}</view>
 </view>

@@ -2,6 +2,7 @@ const api = require('../../services/api');
 const auth = require('../../services/auth');
 const fmt = require('../../utils/format');
 const config = require('../../config/env');
+const subscribe = require('../../utils/subscribe');
 
 Page({
   data: {
@@ -280,41 +281,26 @@ Page({
     else this.openApply();
   },
 
-  hasSubscribePrompt() {
+  applicationTemplate() {
     const templateId =
       this.data.notifyTemplateId ||
       (config.subscribeTemplateIds &&
         config.subscribeTemplateIds.applicationResult) ||
       '';
-    return config.mode !== 'mock' && !!templateId && !(this.data.notifyRemaining > 0);
+    return {
+      templateId: config.mode === 'mock' ? '' : templateId,
+      remainingCount: this.data.notifyRemaining
+    };
+  },
+
+  hasSubscribePrompt() {
+    const template = this.applicationTemplate();
+    return !!template.templateId && !(template.remainingCount > 0);
   },
 
   onSubscribeAllow() {
     this.setData({ showSubscribe: false });
-    const templateId =
-      this.data.notifyTemplateId ||
-      (config.subscribeTemplateIds &&
-        config.subscribeTemplateIds.applicationResult) ||
-      '';
-
-    if (config.mode !== 'mock' && templateId && wx.requestSubscribeMessage) {
-      wx.requestSubscribeMessage({
-        tmplIds: [templateId],
-        success: (res) => {
-          if (res && res[templateId] === 'accept') {
-            // T2 = 审核结果；一次授权一次下发
-            api
-              .subscribeNotifications([{ code: 'T2', count: 1 }])
-              .catch(() => {});
-          }
-        },
-        complete: () => {
-          this.openApply();
-        }
-      });
-    } else {
-      this.openApply();
-    }
+    subscribe.requestIfNeeded({ T2: this.applicationTemplate() }, 'T2', () => this.openApply());
   },
 
   onSubscribeCancel() {
