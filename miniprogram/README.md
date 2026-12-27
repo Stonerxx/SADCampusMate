@@ -74,6 +74,8 @@ mvn spring-boot:run
 | 查看队友 | `pages/team/team` | 查看当前成员授权公开的联系方式 |
 | 课程导入 | `pages/course-import/course-import` | 管理员上传 CSV、查看导入历史 |
 
+> 课程管理员只是在普通账号上多出课程导入权限；组队、申请、邀请、消息等学生功能仍正常可用，课程管理入口对管理员额外显示。
+
 ## 4. 接口与联调
 
 接口由 `services/api.js` 统一调用，路径和权限见 [接口设计](../docs/design/03-api-permissions-events.md)。本地联调可切换开发账号，依次验证发布、申请、审批、查看队友和退队；确认前和退队后，联系方式接口应拒绝访问。
