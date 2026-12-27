@@ -69,7 +69,7 @@
       <text class="kv__v">{{post.deadlineText}}（{{post.deadlineDate}}）</text>
     </view>
     <view class="personal-time" wx:if="{{post.myTimeText}}">
-      <view class="personal-time__title">我的可用时间 · 仅供自己对照</view>
+      <view class="personal-time__title">我的可用时间</view>
       <view>{{post.myTimeText}}</view>
     </view>
   </view>
@@ -130,11 +130,7 @@
   <view class="mask" wx:if="{{showSubscribe}}" bindtap="onSubscribeCancel"></view>
   <view class="subscribe-card" wx:if="{{showSubscribe}}" catchtap="noop">
     <view class="subscribe-card__icon">🔔</view>
-    <view class="subscribe-card__title">申请订阅消息通知</view>
-    <view class="subscribe-card__text">
-      为保证及时收到「审核结果通知」，请允许订阅消息。
-    </view>
-    <view class="subscribe-card__hint">拒绝后可在消息中心重新开启</view>
+    <view class="subscribe-card__title">接收审核结果通知</view>
     <view class="subscribe-card__actions">
       <view class="btn btn--ghost subscribe-btn" bindtap="onSubscribeCancel">取消</view>
       <view class="btn btn--primary subscribe-btn" bindtap="onSubscribeAllow">允许</view>
@@ -159,7 +155,6 @@
   <view class="apply-sheet" wx:if="{{showApply}}" catchtap="noop">
     <view class="sheet__handle"></view>
     <view class="sheet__title">申请加入</view>
-    <view class="apply-tip">对方会在消息中心看到你的申请；通过后即可查看联系方式。</view>
 
     <view class="field">
       <view class="field__label">申请理由</view>

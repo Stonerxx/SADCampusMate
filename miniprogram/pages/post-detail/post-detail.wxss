@@ -332,19 +332,6 @@
   font-weight: 700;
 }
 
-.subscribe-card__text {
-  margin-top: 12rpx;
-  color: #536079;
-  font-size: 25rpx;
-  line-height: 1.7;
-}
-
-.subscribe-card__hint {
-  margin-top: 10rpx;
-  color: #a6afbf;
-  font-size: 22rpx;
-}
-
 .subscribe-card__actions {
   display: flex;
   margin-top: 28rpx;
@@ -380,12 +367,6 @@
 .sheet__title {
   font-size: 34rpx;
   font-weight: 700;
-}
-
-.apply-tip {
-  margin-top: 10rpx;
-  color: #8a94a6;
-  font-size: 24rpx;
 }
 
 .field {

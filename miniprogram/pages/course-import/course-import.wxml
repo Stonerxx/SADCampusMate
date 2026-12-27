@@ -2,8 +2,8 @@
   <block wx:if="{{allowed}}">
     <view class="panel">
       <view class="head">导入课程目录</view>
-      <view class="hint">UTF-8 CSV · 最大 2 MB。按顺序填写课程代码、课程名称、学年、学期，可附加目标年级和专业。</view>
-      <view wx:if="{{demo}}" class="hint">模拟模式仅演示导入结果，不写入课程目录。</view>
+      <view class="hint">UTF-8 CSV，≤2 MB；列顺序：课程代码、课程名称、学年、学期，目标年级/专业可选</view>
+      <view wx:if="{{demo}}" class="hint">模拟模式：仅演示，不写入课程目录</view>
       <button class="large" bindtap="choose" disabled="{{busy}}">{{file ? file.name : '从微信聊天记录选择 CSV'}}</button>
       <button class="large solid" bindtap="upload" loading="{{busy}}" disabled="{{busy || !file}}">开始导入</button>
     </view>

@@ -1,7 +1,6 @@
 <view class="desk">
   <view class="panel">
     <view class="between" bindtap="expand"><text class="head">微信订阅提醒</text><text class="state">{{expanded ? '收起' : '管理订阅 ›'}}</text></view>
-    <view class="hint">每次授权可接收一次推送。未授权也能在这里查看消息。</view>
     <block wx:if="{{expanded}}">
       <view class="line" wx:for="{{templates}}" wx:key="code">{{item.name}} · 剩余 {{item.remainingCount}} 次<button data-i="{{index}}" bindtap="subscribe">{{item.templateId ? '授权一次' : '暂未配置'}}</button></view>
     </block>
