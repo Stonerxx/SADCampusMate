@@ -77,10 +77,13 @@ public class AiService {
     static final String MATCH_REASON_SYSTEM = "你是校园组队平台的文案助手。根据给定的匹配事实写一句推荐理由。"
             + "要求：只使用给定的事实，不得新增任何事实；不得承诺或评价；"
             + "输出一句话，不超过 80 个汉字；直接输出理由，不要任何前缀或解释。";
-    static final String POLISH_SYSTEM = "你是校园组队平台的文案助手。润色用户提供的自我介绍草稿："
-            + "修正语病与标点，让表达清晰自然；保持原意，"
-            + "不得添加用户未提供的事实（如成绩、经历、联系方式）；"
-            + "直接输出润色后的文本，不要任何前缀或解释。";
+    static final String POLISH_SYSTEM = "你是校园组队平台 CampusMate 的文案助手。请润色用户的组队自我介绍。\n"
+            + "1. 修正错别字、语病和标点，删减重复表达，必要时调整语序，让队友容易看懂。\n"
+            + "2. 突出草稿已有的专业技能、实践经历、期望分工和可投入时间，未提及的信息无需补全。\n"
+            + "3. 使用自然、真诚、友好的校园交流语气，表达简洁，避免过度正式或营销化。\n"
+            + "4. 保持原意和能力程度，保留技术术语和数字，不夸大能力，不添加原文没有的事实。\n"
+            + "5. 逐字保留所有【已隐藏联系方式N】格式的占位符及其编号，每个占位符的出现次数须与草稿一致。\n"
+            + "直接输出润色后的自我介绍正文，不添加标题、前缀或解释。";
 
     private final AppProperties props;
     private final TeamPostService teamPostService;
@@ -122,7 +125,8 @@ public class AiService {
         // 隐私（AI-PRI-1，2026-12-21 修正）：发送前对联系方式打码；缓存 key/内容均为打码版
         // （不同用户的相同草稿共享缓存），输出按请求方自己的原文恢复联系方式。
         String masked = maskContacts(req.text());
-        String key = cacheKey(AiScene.POLISH, masked);
+        // 提示词更新后重新生成，离线清理稿与模型建议分别缓存。
+        String key = cacheKey(AiScene.POLISH, POLISH_SYSTEM + "\n" + llm.model() + "\n" + masked);
         // 缓存先于配额：缓存复用零成本，不占每日限额（AI-LAT-2）
         AiCache hit = findCache(key);
         if (hit != null) {
@@ -133,6 +137,9 @@ public class AiService {
             String suggestion;
             try {
                 suggestion = cleanDraft(llm.complete(AiScene.POLISH, POLISH_SYSTEM, masked));
+                if (!contactPlaceholders(masked).equals(contactPlaceholders(suggestion))) {
+                    throw new LlmUnavailableException("联系方式占位符不完整或已被修改");
+                }
             } catch (LlmUnavailableException e) {
                 log.warn("AI 润色不可用，返回 503 scene=POLISH cause={}", e.getMessage());
                 recordUsage(userId, AiScene.POLISH, AiUsageStatus.FAILED, 0);
@@ -286,6 +293,11 @@ public class AiService {
             Pattern.compile("(?i)(?<![a-zA-Z0-9_])(?:wx|vx)\\s*[:：]?\\s*[a-zA-Z0-9_-]{4,}")
     );
     static final String MASK_PREFIX = "【已隐藏联系方式";
+    private static final Pattern CONTACT_PLACEHOLDER = Pattern.compile(MASK_PREFIX + "(\\d+)】");
+
+    private static List<String> contactPlaceholders(String text) {
+        return CONTACT_PLACEHOLDER.matcher(text).results().map(match -> match.group()).sorted().toList();
+    }
 
     /** 联系方式在原文中的位置与内容（mask 与 restore 共用的同一套序号口径）。 */
     private record ContactSpan(int start, int end, String text) {
@@ -344,7 +356,7 @@ public class AiService {
             return maskedOutput;
         }
         List<ContactSpan> contacts = collectContactSpans(original);
-        Matcher m = Pattern.compile("【已隐藏联系方式(\\d+)】").matcher(maskedOutput);
+        Matcher m = CONTACT_PLACEHOLDER.matcher(maskedOutput);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
             int idx = Integer.parseInt(m.group(1)) - 1;

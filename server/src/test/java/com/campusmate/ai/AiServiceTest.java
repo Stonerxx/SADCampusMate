@@ -2,9 +2,12 @@ package com.campusmate.ai;
 
 import com.campusmate.ai.dto.PolishRequest;
 import com.campusmate.ai.dto.PolishResponse;
+import com.campusmate.ai.entity.AiCache;
 import com.campusmate.ai.mapper.AiCacheMapper;
 import com.campusmate.ai.mapper.AiUsageMapper;
 import com.campusmate.common.config.AppProperties;
+import com.campusmate.common.error.BizException;
+import com.campusmate.common.error.ErrorCode;
 import com.campusmate.common.util.JsonUtil;
 import com.campusmate.course.mapper.CourseMapper;
 import com.campusmate.post.SeekPostService;
@@ -15,6 +18,8 @@ import com.campusmate.support.FakeHttpServer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -25,9 +30,13 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -71,12 +80,13 @@ class AiServiceTest {
 
     @Test
     void polishSendsMaskedDraftAndRestoresForRequester() throws Exception {
-        // 假 LLM 返回占位符（模拟模型原样保留占位）；占位序号按原文出现位置：
-        // #1=手机号、#2=vx: abc12345、#3=微信 wx_abc123、#4=邮箱、#5=QQ、
-        // #6=WeChat、#7=Weixin、#8-#10=邮箱
+        // 假 LLM 保留全部占位符，并交换前两种联系方式的顺序。
         try (FakeHttpServer server = new FakeHttpServer(List.of(new FakeHttpServer.Response(
                 "200 OK", "{\"choices\":[{\"message\":{\"content\":"
-                + "\"请通过【已隐藏联系方式2】或【已隐藏联系方式1】联系我\"}}]}")))) {
+                + "\"请通过【已隐藏联系方式2】或【已隐藏联系方式1】联系我，"
+                + "也可以用【已隐藏联系方式3】、【已隐藏联系方式4】、【已隐藏联系方式5】、"
+                + "【已隐藏联系方式6】、【已隐藏联系方式7】、【已隐藏联系方式8】、"
+                + "【已隐藏联系方式9】或【已隐藏联系方式10】\"}}]}")))) {
             AiService service = newService(server.port());
             // 命名锁成功、当日用量 0（selectCount 默认 0）、无缓存命中（selectOne 默认 null）
             when(aiUsageMapper.getLock(anyString(), anyInt())).thenReturn(1);
@@ -104,8 +114,26 @@ class AiServiceTest {
             assertFalse(body.contains("example.com"));
             assertTrue(body.contains("已隐藏联系方式"), "请求体应为打码版: " + body);
             // 响应按请求方原文恢复占位
-            assertEquals("请通过vx: abc12345或138-1234-5678联系我", resp.suggestion());
+            assertEquals("请通过vx: abc12345或138-1234-5678联系我，也可以用微信 wx_abc123、"
+                    + "a@b.com、QQ 12345678、WeChat: abc67890、Weixin: xyz12345、"
+                    + "abc13812345678@qq.com、qq12345@example.com或wx_abc123@example.com", resp.suggestion());
             assertEquals("LLM", resp.source());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"联系方式已隐藏", "【已隐藏联系方式2】", "【已隐藏联系方式1】【已隐藏联系方式1】"})
+    void polishRejectsChangedContactPlaceholders(String output) throws Exception {
+        try (FakeHttpServer server = new FakeHttpServer(List.of(new FakeHttpServer.Response(
+                "200 OK", "{\"choices\":[{\"message\":{\"content\":\"" + output + "\"}}]}")))) {
+            AiService service = newService(server.port());
+            when(aiUsageMapper.getLock(anyString(), anyInt())).thenReturn(1);
+
+            BizException error = assertThrows(BizException.class,
+                    () -> service.polish(1L, new PolishRequest("找队友，邮箱 a@b.com")));
+
+            assertEquals(ErrorCode.LLM_UNAVAILABLE, error.getCode());
+            verify(aiCacheMapper, never()).insert(any(AiCache.class));
         }
     }
 }
