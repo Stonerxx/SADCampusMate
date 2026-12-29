@@ -14,6 +14,7 @@
 | 申请 | `PENDING/APPROVED/REJECTED/INVALIDATED/WITHDRAWN` | `application.status` |
 | 邀请 | `PENDING/ACCEPTED/REJECTED/INVALIDATED/WITHDRAWN` | `invitation.status` |
 | 成员关系 | `ACTIVE/ENDED` | `membership.status` |
+| 搭子帖 | `OPEN/CLOSED` | `buddy_post.status`（V5 新增，MVP） |
 
 `PENDING` 是唯一"可操作"状态；`INVALIDATED` 是系统批量失效的结果，和用户主动 `REJECTED` 区分，便于统计与文案。
 
@@ -296,3 +297,21 @@ SRS BR-25 写"双方确认后任一方可主动结束组队；结束即刻收回
 - D16 是否首版支持申请/邀请撤回（本设计默认 P1，状态机保留 `WITHDRAWN`）。
 - D19 邀请是否限同课程（本设计默认限同课程）。
 - D6 已定（close/leave/end），见 §6.1。
+
+---
+
+## 11. 搭子帖状态机（V5 新增，2026-12-29，校园搭子 MVP）
+
+```mermaid
+stateDiagram-v2
+    [*] --> OPEN : 发布
+    OPEN --> CLOSED : 作者关闭（约到人/取消）
+    CLOSED --> [*]
+```
+
+- 只有 `OPEN`/`CLOSED` 两个状态，转换只允许作者执行；`CLOSED` 后不可重开（重新发布即可，MVP 取舍）。
+- **不做过期自动流转**：搭子帖时间性强、价值衰减快，过期帖由作者自行关闭；不引入 `EXPIRED` 状态与定时任务（轻量化取舍，回应"过度设计"反馈）。
+- 并发：关闭用 `updateById` 同值覆盖，双关无害；不值得为搭子帖上乐观锁。
+- 联系：不建申请/成员状态机，感兴趣者经消息中心（`message`）私信作者，线下确认。
+
+---

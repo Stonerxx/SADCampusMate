@@ -10,11 +10,10 @@
 
 ```mermaid
 erDiagram
-    USER ||--o{ USER_SKILL : has
-    USER ||--|| USER_CONTACT : has
     USER ||--o{ USER_SESSION : has
     USER ||--o{ TEAM_POST : authors
     USER ||--o{ SEEK_POST : authors
+    USER ||--o{ BUDDY_POST : posts
     COURSE ||--o{ TEAM_POST : targets
     COURSE ||--o{ SEEK_POST : targets
     TEAM_POST ||--o{ APPLICATION : receives
@@ -28,7 +27,7 @@ erDiagram
     USER ||--o{ AI_USAGE : consumes
 ```
 
-> `POST_SKILL` 是多态表（`post_type` + `post_id`），不建外键，避免两种帖子各建一张标签表。
+> V4 轻量化整改后技能/联系方式已并入主表（见 §2、§3.11），ER 图不再画 `USER_SKILL`/`USER_CONTACT`/`POST_SKILL`。
 
 ---
 
@@ -36,15 +35,13 @@ erDiagram
 
 | 表 | 作用 | 关键约束 |
 |---|---|---|
-| `user` | 账号、角色、公开资料 | `openid` 唯一 |
-| `user_skill` | 个人技能标签 | `(user_id, skill_name)` 唯一 |
-| `user_contact` | 手机号/QQ 与逐项可见开关 | 与 `user` 1:1；只有 ContactDTO 能读 |
+| `user` | 账号、角色、公开资料、技能标签（JSON 列）、联系方式与可见开关 | `openid` 唯一 |
 | `user_session` | 刷新令牌 | `refresh_token_hash` 唯一 |
 | `course` | 标准课程目录 | `(code, academic_year, term)` 唯一（BR-21） |
 | `course_import` | CSV 导入记录/幂等 | `file_hash` 唯一（BR-22） |
-| `team_post` | 团队招募帖 | 作者、课程、名额、状态、版本号 |
-| `seek_post` | 个人求组帖 | 作者、目标课程、状态、版本号 |
-| `post_skill` | 两类帖子的技能标签 | `(post_type, post_id, skill_name)` 唯一 |
+| `team_post` | 团队招募帖（含技能标签 JSON 列） | 作者、课程、名额、状态、版本号 |
+| `seek_post` | 个人求组帖（含技能标签 JSON 列） | 作者、目标课程、状态、版本号 |
+| `buddy_post` | 校园搭子帖（V5 新增，MVP） | 作者、分类、状态 OPEN/CLOSED |
 | `application` | 申请 | 同一人同一帖最多 1 条 PENDING（BR-12） |
 | `invitation` | 邀请 | 同一人同一帖最多 1 条 PENDING |
 | `membership` | 确认后的成员关系 | 同一人同一帖最多 1 条 ACTIVE |
@@ -52,9 +49,10 @@ erDiagram
 | `user_subscription` | 订阅消息授权计数 | `(user_id, template_id)` 唯一 |
 | `ai_cache` | LLM 结果缓存 | `cache_key` 唯一 |
 | `ai_usage` | LLM 调用计量/限流 | 按用户按天统计 |
-| `audit_log` | 管理/关键操作审计 | 只追加，不更新 |
 
 **首版不建**：`report`（举报）、`draft`（草稿）、`file`（附件/头像上传）。理由见 `04-open-decisions.md`。
+
+> **V4 轻量化整改（2026-12-29，答辩反馈）**：17 表 → 13 表。`user_contact` 并入 `user`（phone/qq/phone_visible/qq_visible 列）、`user_skill` 并入 `user.skills`（JSON 列）、`post_skill` 并入 `team_post.skills` / `seek_post.skills`（JSON 列）、`audit_log` 删除（无代码引用，纯预留）。API 契约不变（skills/contacts 仍为 JSON 数组），前端零改动。取舍见 02-refined-design.md 变更日志。
 
 ---
 
@@ -72,6 +70,9 @@ erDiagram
 | `avatar_url` | VARCHAR(512) | NULL | 首版用默认头像，不开放上传 |
 | `grade` | VARCHAR(16) | NULL | 如 `2024级` / `大二` |
 | `major` | VARCHAR(64) | NULL | 专业 |
+| `phone` / `qq` | VARCHAR(20) | NULL | 联系方式（V4 由 `user_contact` 并入） |
+| `phone_visible` / `qq_visible` | TINYINT(1) | NOT NULL, DEFAULT 0 | 逐项可见开关（V4 并入） |
+| `skills` | JSON | NULL | 个人技能标签数组（V4 由 `user_skill` 并入） |
 | `time_slots` | VARCHAR(255) | NULL | 个人默认可用时间片，JSON 数组（§5）；无求组帖时参与匹配（V3 新增） |
 | `status` | VARCHAR(16) | NOT NULL, DEFAULT `ACTIVE` | `ACTIVE` / `DISABLED` |
 | `last_login_at` | DATETIME(3) | NULL | 最近登录 |
@@ -79,18 +80,11 @@ erDiagram
 
 索引：`uk_user_openid(openid)`、`idx_user_role(role)`。
 
-### 3.2 `user_contact`
+### 3.2 联系方式列（V4 由 `user_contact` 并入 `user`）
 
-| 字段 | 类型 | 约束 | 说明 |
-|---|---|---|---|
-| `user_id` | BIGINT | PK, FK→user | 1:1 |
-| `phone` | VARCHAR(20) | NULL | 用户主动填写 |
-| `qq` | VARCHAR(20) | NULL | 用户主动填写 |
-| `phone_visible` | TINYINT(1) | NOT NULL, DEFAULT 0 | 确认后是否展示 |
-| `qq_visible` | TINYINT(1) | NOT NULL, DEFAULT 0 | 确认后是否展示 |
-| `updated_at` | DATETIME(3) | NOT NULL | |
+`phone` / `qq` / `phone_visible` / `qq_visible` 现在是 `user` 表列（见 §3.1），不再有独立表。
 
-**安全约定**：任何列表/详情接口不得直接返回该表；只有 `ContactService` 在"同一帖 ACTIVE 成员"校验通过后，映射为 `ContactDTO`。这是 SEC-3 的服务端强制点。
+**安全约定不变**：任何列表/详情接口不得直接返回这些列；只有 `ContactService` 在"同一帖 ACTIVE 成员"校验通过后，按可见开关映射为 `ContactDTO`。这是 SEC-3 的服务端强制点。`UserService` 读这些列只服务于「本人」（GET/PUT /me/contact）。
 
 ### 3.3 `course`
 
@@ -123,6 +117,7 @@ erDiagram
 | `capacity` | TINYINT | NOT NULL | 团队总人数上限，2–20，**含发起者** |
 | `member_count` | TINYINT | NOT NULL, DEFAULT 1 | ACTIVE 成员数，**含发起者** |
 | `role_requirements` | VARCHAR(255) | NULL | 角色/技能要求（文本） |
+| `skills` | JSON | NULL | 技能标签数组（V4 由 `post_skill` 并入） |
 | `time_slots` | JSON | NULL | 结构化时间片，见 §5 |
 | `location` | VARCHAR(128) | NULL | 地点 |
 | `deadline` | DATETIME(3) | NOT NULL | 申请截止，≤ `expires_at`（BR-5） |
@@ -145,6 +140,7 @@ erDiagram
 | `title` | VARCHAR(100) | NOT NULL | |
 | `intro` | TEXT | NOT NULL | 自我介绍 |
 | `expected_role` | VARCHAR(64) | NOT NULL | 期望角色 |
+| `skills` | JSON | NULL | 技能标签数组（V4 由 `post_skill` 并入） |
 | `time_slots` | JSON | NOT NULL | 可用时间片，见 §5 |
 | `accept_invitation` | TINYINT(1) | NOT NULL, DEFAULT 1 | 接受邀请开关（BR-8） |
 | `expires_at` | DATETIME(3) | NOT NULL | 有效期 |
@@ -247,14 +243,13 @@ UNIQUE KEY uk_member_active (team_post_id, user_id, active_flag)
 
 | 表 | 字段要点 |
 |---|---|
-| `user_skill` | `id, user_id, skill_name, created_at`；`UNIQUE(user_id, skill_name)` |
 | `user_session` | `id, user_id, refresh_token_hash CHAR(64), expires_at, revoked_at, created_at`；`UNIQUE(refresh_token_hash)` |
 | `course_import` | `id, admin_id, file_name, file_hash CHAR(64), total_rows, inserted_rows, skipped_rows, error_rows, error_detail JSON, created_at`；`UNIQUE(file_hash)` |
-| `post_skill` | `id, post_type ENUM('TEAM','SEEK'), post_id, skill_name`；`UNIQUE(post_type, post_id, skill_name)`；`KEY(skill_name, post_type)` |
 | `user_subscription` | `id, user_id, template_id, remaining_count INT, last_authorized_at, updated_at`；`UNIQUE(user_id, template_id)` |
 | `ai_cache` | `id, cache_key CHAR(64) UNIQUE, scene, output_text, model, expires_at, created_at` |
 | `ai_usage` | `id, user_id, scene, status, tokens, cost DECIMAL(10,4), created_at`；`KEY(user_id, created_at)` |
-| `audit_log` | `id, actor_id, action, target_type, target_id, detail JSON, ip, created_at`；只追加 |
+
+> V4 起 `user_skill` / `post_skill` / `audit_log` 已删除，`user_contact` 已并入 `user`（见 §3.1/§3.2）。
 
 ### 3.11 实现补充（2026-12-14，随 V1 迁移入库）
 
@@ -264,7 +259,25 @@ UNIQUE KEY uk_member_active (team_post_id, user_id, active_flag)
   `idx_ai_cache_expires(ai_cache.expires_at)`、`idx_user_session_user(user_session.user_id)`。
 - `created_at` / `updated_at` 列加 `DEFAULT CURRENT_TIMESTAMP(3)`，便于种子数据与运维 SQL 直接插入；
   应用内仍由 MyBatis-Plus `MetaObjectHandler` 填充，语义不变。
-- 全部业务外键使用真实 `FOREIGN KEY ... REFERENCES`（`fk_` 前缀），`post_skill` 按原设计保持无外键。
+- 全部业务外键使用真实 `FOREIGN KEY ... REFERENCES`（`fk_` 前缀），`post_skill` 按原设计保持无外键（V4 已随标签表一并移除）。
+
+### 3.12 `buddy_post`（V5 新增，校园搭子 MVP）
+
+| 字段 | 类型 | 约束 | 说明 |
+|---|---|---|---|
+| `id` | BIGINT | PK, AI | |
+| `author_id` | BIGINT | NOT NULL, FK→user | 发起人 |
+| `category` | VARCHAR(16) | NOT NULL | `MEAL`/`STUDY`/`SPORT`/`RIDE`/`SHOPPING`/`OTHER` |
+| `description` | VARCHAR(500) | NOT NULL | 内容说明（不含联系方式，BR-19） |
+| `place` | VARCHAR(128) | NULL | 集合地点 |
+| `meet_time` | DATETIME(3) | NULL | 约定时间 |
+| `capacity` | TINYINT | NULL | 人数上限，NULL=不限 |
+| `status` | VARCHAR(16) | NOT NULL, DEFAULT `OPEN` | `OPEN` / `CLOSED` |
+| `created_at` / `updated_at` | DATETIME(3) | NOT NULL | |
+
+索引：`idx_buddy_status_created(status, created_at)`、`idx_buddy_author(author_id, status)`。
+
+**轻量化取舍（答辩反馈整改）**：只新增 1 张表；不建申请/成员/审批表，感兴趣的同学经消息中心（`message`）私信作者，搭子关系线下确认；不关联课程、不建技能标签；不做过期自动流转（搭子时间性强，作者自行关闭）。
 
 ---
 
@@ -354,8 +367,8 @@ UNIQUE KEY uk_member_active (team_post_id, user_id, active_flag)
 | `message` | 已读且超过 30 天的删除；未读保留（SRS UC-19 A4） |
 | `ai_cache` | 过期即删；任务每天清理 |
 | `user_session` | 过期/撤销超过 7 天的删除 |
-| `audit_log` | 保留 1 年；课程项目可先不清理 |
 | `application` / `invitation` / `membership` | 保留历史，不物理删除 |
+| `buddy_post` | CLOSED 后保留；课程项目可先不清理 |
 | `course_import` | 保留，作为导入审计 |
 
 **未覆盖**：账号注销/数据删除。首版不做；如果课程要求隐私合规，需补"注销账号"用例（P1）。
@@ -365,9 +378,11 @@ UNIQUE KEY uk_member_active (team_post_id, user_id, active_flag)
 ## 9. Flyway 迁移顺序
 
 ```text
-V1__init_schema.sql        # 全部表 + 索引
+V1__init_schema.sql        # 全部表 + 索引（17 表）
 V2__seed_courses.sql       # 可选：演示课程（非管理员导入）
-V3__...                    # 后续变更
+V3__user_time_slots.sql    # user.time_slots（个人默认时段）
+V4__lightweight_schema.sql # 轻量化整改：并入 user_contact/user_skill/post_skill，删 audit_log（17→13 表）
+V5__buddy_post.sql         # 校园搭子 MVP
 ```
 
 禁止 `flyway repair` 后手改线上表；所有结构变更走新迁移。

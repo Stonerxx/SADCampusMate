@@ -179,6 +179,21 @@
 - 分数解释补全（§8.2）：`facts` 补列 `FRESHNESS`，明细合计恒等于总分；角色维度区分「未填写（信息不足）」与「填写后不匹配」。
 - `DELETE /messages/{id}`：仅本人、仅已读（未读 409 `INVALID_STATE_TRANSITION`）；只删消息副本，申请/邀请等业务记录不受影响。
 
+### 2.12 实现增量（2026-12-29，答辩反馈整改：表精简 + 校园搭子）
+
+**数据库轻量化（17 → 13 表，Flyway V4）**：`user_contact` 并入 `user`（phone/qq/phone_visible/qq_visible 列）、`user_skill` 并入 `user.skills`（JSON 列）、`post_skill` 并入 `team_post.skills` / `seek_post.skills`（JSON 列）、删除无引用的 `audit_log`。**API 契约零变化**（skills/contacts 仍为 JSON 数组），前端无需改动；技能筛选与 timeSlot 筛选同口径（JSON 数组文本包含匹配）。
+
+**校园搭子 MVP（Flyway V5，单表 `buddy_post`）**：
+
+| 接口 | 说明 |
+|---|---|
+| `POST /buddy-posts` | 发布搭子帖：`category ∈ MEAL/STUDY/SPORT/RIDE/SHOPPING/OTHER`、`description`（≤500，过内容安全）、`place`、`meetTime`（可选，须晚于当前）、`capacity`（可选 2–20，空=不限） |
+| `GET /buddy-posts` | 搭子广场：`category`/`status`（默认 OPEN）/`q`（匹配 description/place）筛选，分页（size ≤50） |
+| `GET /buddy-posts/{id}` | 详情（匿名可看，含 `isAuthor`） |
+| `POST /buddy-posts/{id}/close` | 仅作者；OPEN → CLOSED（幂等，已关闭直接返回详情） |
+
+轻量化取舍：不建申请/成员/审批接口，感兴趣者经消息中心私信作者（复用 `message`）；搭子帖不产生订阅事件、无过期自动流转（作者自行关闭）；`buddy_post.description` 不含联系方式（BR-19），作者公开信息沿用 `PublicUserDTO`（SEC-3）。
+
 ---
 
 ## 3. 关键请求/响应示例
@@ -361,6 +376,9 @@ GET /api/v1/team-posts/101/contacts
 | 消息中心 | ❌ | ✅（自己） | ✅ | ✅ | ✅ |
 | AI 润色/推荐理由 | ❌ | ✅（限流） | ✅ | ✅ | ✅ |
 | CSV 导入课程 | ❌ | ❌ | ❌ | ❌ | ✅ |
+| 浏览搭子广场/详情 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 发布搭子帖 | ❌ | ✅ | ✅ | ✅ | ✅ |
+| 关闭搭子帖 | ❌ | ❌ | ✅（仅自己帖子） | ❌ | ❌ |
 | 查看审计日志（P1） | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 补充：
@@ -387,7 +405,7 @@ GET /api/v1/team-posts/101/contacts
 实现要点：
 
 - `ContactDTO` 只由 `ContactService` 构造；Controller 其他接口不 import。
-- 列表查询 SQL 不 `SELECT` `user_contact`；避免"顺手带出来"。
+- 列表查询 SQL 不 `SELECT` `user.phone/qq` 等联系方式列（V4 起并入 user）；避免"顺手带出来"。
 - 关系结束后，前端要清掉本地缓存的联系方式；平台只能"不再展示"，无法收回用户已复制的内容，文案要写"平台不再展示"而不是"已删除"。
 - 双方都隐藏时返回 `NOT_SHARED`，前端提示"对方未公开联系方式，建议在站内消息中沟通或提醒对方设置"。
 
