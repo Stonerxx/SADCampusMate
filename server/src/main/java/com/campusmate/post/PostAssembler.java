@@ -1,47 +1,38 @@
 package com.campusmate.post;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.campusmate.common.error.BizException;
 import com.campusmate.common.error.ErrorCode;
+import com.campusmate.common.util.JsonUtil;
 import com.campusmate.course.entity.Course;
 import com.campusmate.course.mapper.CourseMapper;
 import com.campusmate.post.dto.CourseBriefDTO;
 import com.campusmate.post.dto.PublicUserDTO;
-import com.campusmate.post.entity.PostSkill;
-import com.campusmate.post.enums.PostType;
-import com.campusmate.post.mapper.PostSkillMapper;
 import com.campusmate.user.entity.User;
-import com.campusmate.user.entity.UserSkill;
 import com.campusmate.user.mapper.UserMapper;
-import com.campusmate.user.mapper.UserSkillMapper;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
- * 帖子 DTO 组装：批量加载作者公开信息、技能标签、课程摘要。
+ * 帖子 DTO 组装：批量加载作者公开信息与课程摘要。
  * 所有出口都是公开字段，不含联系方式（SEC-3）。
+ * V4 起技能标签改为实体上的 JSON 列（user.skills / team_post.skills / seek_post.skills），
+ * 由调用方经 {@link JsonUtil#readStringList} 直接解析，不再单独批量加载。
  */
 @Component
 public class PostAssembler {
 
     private final UserMapper userMapper;
-    private final UserSkillMapper userSkillMapper;
-    private final PostSkillMapper postSkillMapper;
     private final CourseMapper courseMapper;
+    private final JsonUtil json;
 
-    public PostAssembler(UserMapper userMapper, UserSkillMapper userSkillMapper,
-                         PostSkillMapper postSkillMapper, CourseMapper courseMapper) {
+    public PostAssembler(UserMapper userMapper, CourseMapper courseMapper, JsonUtil json) {
         this.userMapper = userMapper;
-        this.userSkillMapper = userSkillMapper;
-        this.postSkillMapper = postSkillMapper;
         this.courseMapper = courseMapper;
+        this.json = json;
     }
 
     public PublicUserDTO user(long userId) {
@@ -52,31 +43,12 @@ public class PostAssembler {
         if (userIds == null || userIds.isEmpty()) {
             return Map.of();
         }
-        Map<Long, List<String>> skills = userSkillMapper.selectList(new LambdaQueryWrapper<UserSkill>()
-                        .in(UserSkill::getUserId, userIds)).stream()
-                .collect(Collectors.groupingBy(UserSkill::getUserId,
-                        Collectors.mapping(UserSkill::getSkillName, Collectors.toList())));
         Map<Long, PublicUserDTO> result = new HashMap<>();
         for (User u : userMapper.selectBatchIds(userIds)) {
             result.put(u.getId(), new PublicUserDTO(u.getId(), u.getNickname(), u.getAvatarUrl(),
-                    u.getGrade(), u.getMajor(), skills.getOrDefault(u.getId(), List.of())));
+                    u.getGrade(), u.getMajor(), json.readStringList(u.getSkills())));
         }
         return result;
-    }
-
-    public List<String> postSkills(PostType type, long postId) {
-        return postSkills(type, List.of(postId)).getOrDefault(postId, List.of());
-    }
-
-    public Map<Long, List<String>> postSkills(PostType type, Collection<Long> postIds) {
-        if (postIds == null || postIds.isEmpty()) {
-            return Map.of();
-        }
-        return postSkillMapper.selectList(new LambdaQueryWrapper<PostSkill>()
-                        .eq(PostSkill::getPostType, type)
-                        .in(PostSkill::getPostId, postIds)).stream()
-                .collect(Collectors.groupingBy(PostSkill::getPostId,
-                        Collectors.mapping(PostSkill::getSkillName, Collectors.toList())));
     }
 
     public CourseBriefDTO course(long courseId) {
@@ -89,7 +61,7 @@ public class PostAssembler {
             return Map.of();
         }
         return courseMapper.selectBatchIds(courseIds).stream()
-                .collect(Collectors.toMap(Course::getId,
+                .collect(java.util.stream.Collectors.toMap(Course::getId,
                         c -> new CourseBriefDTO(c.getId(), c.getCode(), c.getName(),
                                 c.getAcademicYear(), c.getTerm())));
     }

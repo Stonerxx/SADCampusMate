@@ -19,12 +19,9 @@ import com.campusmate.post.dto.PostSummaryDTO;
 import com.campusmate.post.dto.PublicUserDTO;
 import com.campusmate.post.dto.SeekListQuery;
 import com.campusmate.post.dto.SeekPostDetailDTO;
-import com.campusmate.post.entity.PostSkill;
 import com.campusmate.post.entity.SeekPost;
 import com.campusmate.post.entity.TeamPost;
-import com.campusmate.post.enums.PostType;
 import com.campusmate.post.enums.SeekPostStatus;
-import com.campusmate.post.mapper.PostSkillMapper;
 import com.campusmate.post.mapper.SeekPostMapper;
 import com.campusmate.post.mapper.TeamPostMapper;
 import com.campusmate.user.entity.User;
@@ -58,7 +55,6 @@ public class SeekPostService {
 
     private final SeekPostMapper seekPostMapper;
     private final TeamPostMapper teamPostMapper;
-    private final PostSkillMapper postSkillMapper;
     private final CourseMapper courseMapper;
     private final UserMapper userMapper;
     private final PostAssembler assembler;
@@ -68,12 +64,11 @@ public class SeekPostService {
     private final JsonUtil json;
 
     public SeekPostService(SeekPostMapper seekPostMapper, TeamPostMapper teamPostMapper,
-                           PostSkillMapper postSkillMapper, CourseMapper courseMapper,
-                           UserMapper userMapper, PostAssembler assembler, MatchService matchService,
-                           MessageService messageService, ContentSafetyService contentSafety, JsonUtil json) {
+                           CourseMapper courseMapper, UserMapper userMapper, PostAssembler assembler,
+                           MatchService matchService, MessageService messageService,
+                           ContentSafetyService contentSafety, JsonUtil json) {
         this.seekPostMapper = seekPostMapper;
         this.teamPostMapper = teamPostMapper;
-        this.postSkillMapper = postSkillMapper;
         this.courseMapper = courseMapper;
         this.userMapper = userMapper;
         this.assembler = assembler;
@@ -110,6 +105,7 @@ public class SeekPostService {
         post.setTitle(req.title().trim());
         post.setIntro(req.intro().trim());
         post.setExpectedRole(req.expectedRole().trim());
+        post.setSkills(json.write(skills));
         post.setTimeSlots(json.write(slots));
         post.setAcceptInvitation(req.acceptInvitation());
         post.setExpiresAt(LocalDateTime.now().plusDays(req.validityDays()));
@@ -117,13 +113,6 @@ public class SeekPostService {
         post.setVersion(0);
         seekPostMapper.insert(post);
 
-        for (String skill : skills) {
-            PostSkill ps = new PostSkill();
-            ps.setPostType(PostType.SEEK);
-            ps.setPostId(post.getId());
-            ps.setSkillName(skill);
-            postSkillMapper.insert(ps);
-        }
         log.info("发布求组帖 id={} author={} course={}", post.getId(), userId, req.targetCourseId());
         return toSummary(post, assembler.user(userId), skills, slots, null);
     }
@@ -159,14 +148,8 @@ public class SeekPostService {
             qw.in(SeekPost::getAuthorId, authorIds);
         }
         if (StringUtils.hasText(q.skill())) {
-            List<Long> postIds = postSkillMapper.selectList(new LambdaQueryWrapper<PostSkill>()
-                            .eq(PostSkill::getPostType, PostType.SEEK)
-                            .eq(PostSkill::getSkillName, q.skill().trim()))
-                    .stream().map(PostSkill::getPostId).toList();
-            if (postIds.isEmpty()) {
-                return PageResult.of(new Page<SeekPost>(q.page(), q.size()), List.of());
-            }
-            qw.in(SeekPost::getId, postIds);
+            // skills 为 JSON 数组文本，用包含匹配定位元素（与 timeSlot 筛选同口径）
+            qw.like(SeekPost::getSkills, "\"" + q.skill().trim() + "\"");
         }
         if (StringUtils.hasText(q.timeSlot())) {
             // time_slots 为 JSON 数组文本，用包含匹配定位元素
@@ -190,12 +173,10 @@ public class SeekPostService {
         Page<SeekPost> page = seekPostMapper.selectPage(new Page<>(q.page(), q.size()), qw);
         List<PostSummaryDTO> items = new ArrayList<>();
         if (!page.getRecords().isEmpty()) {
-            List<Long> ids = page.getRecords().stream().map(SeekPost::getId).toList();
-            Map<Long, List<String>> skillsMap = assembler.postSkills(PostType.SEEK, ids);
             Map<Long, PublicUserDTO> authors = assembler.users(
                     page.getRecords().stream().map(SeekPost::getAuthorId).distinct().toList());
             for (SeekPost p : page.getRecords()) {
-                List<String> skills = skillsMap.getOrDefault(p.getId(), List.of());
+                List<String> skills = json.readStringList(p.getSkills());
                 List<String> slots = json.readStringList(p.getTimeSlots());
                 Integer matchScore = null;
                 String matchSource = null;
@@ -220,7 +201,7 @@ public class SeekPostService {
     public SeekPostDetailDTO detail(long id, Long viewerId, Long teamPostId) {
         SeekPost post = requirePost(id);
         PublicUserDTO author = assembler.user(post.getAuthorId());
-        List<String> skills = assembler.postSkills(PostType.SEEK, id);
+        List<String> skills = json.readStringList(post.getSkills());
         List<String> slots = json.readStringList(post.getTimeSlots());
         boolean isAuthor = viewerId != null && viewerId.equals(post.getAuthorId());
 
@@ -287,16 +268,7 @@ public class SeekPostService {
             if (skills.isEmpty()) {
                 throw new BizException(ErrorCode.VALIDATION_ERROR, "至少填写一个技能标签（D2）");
             }
-            postSkillMapper.delete(new LambdaQueryWrapper<PostSkill>()
-                    .eq(PostSkill::getPostType, PostType.SEEK)
-                    .eq(PostSkill::getPostId, id));
-            for (String skill : skills) {
-                PostSkill ps = new PostSkill();
-                ps.setPostType(PostType.SEEK);
-                ps.setPostId(id);
-                ps.setSkillName(skill);
-                postSkillMapper.insert(ps);
-            }
+            uw.set(SeekPost::getSkills, json.write(skills));
         }
         int rows = seekPostMapper.update(null, uw);
         if (rows == 0) {
@@ -381,7 +353,7 @@ public class SeekPostService {
         MatchService.TeamInput team = new MatchService.TeamInput(teamPost.getCourseId(),
                 course == null ? null : course.getTargetGrade(),
                 course == null ? null : course.getTargetMajor(),
-                assembler.postSkills(PostType.TEAM, teamPost.getId()),
+                json.readStringList(teamPost.getSkills()),
                 teamPost.getRoleRequirements(), json.readStringList(teamPost.getTimeSlots()),
                 teamPost.getCreatedAt(), teamPost.getExpiresAt());
         MatchService.SeekInput seek = new MatchService.SeekInput(seekPost.getTargetCourseId(),

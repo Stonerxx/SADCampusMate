@@ -9,8 +9,6 @@ import com.campusmate.recruit.entity.Membership;
 import com.campusmate.recruit.enums.MembershipStatus;
 import com.campusmate.recruit.mapper.MembershipMapper;
 import com.campusmate.user.entity.User;
-import com.campusmate.user.entity.UserContact;
-import com.campusmate.user.mapper.UserContactMapper;
 import com.campusmate.user.mapper.UserMapper;
 import org.springframework.stereotype.Service;
 
@@ -21,9 +19,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 团队联系方式（SEC-3）：user_contact 表唯一的服务端读取方。
+ * 团队联系方式（SEC-3）：user 表联系方式列唯一的服务端读取方（V4 起 user_contact 已并入 user）。
  * - 只有「同一帖 ACTIVE 成员」能拿到联系方式，且按对方的逐项可见开关返回；
- * - 其他 Service/Controller 不允许直接读 user_contact（01-domain-model.md §3.2）；
+ * - 其他 Service/Controller 不允许直接读 user.phone/qq（01-domain-model.md §3.2）；
  * - 关系结束后本服务查不到 ACTIVE membership，自然返回 403（03 §5）。
  */
 @Service
@@ -31,13 +29,10 @@ public class ContactService {
 
     private final MembershipMapper membershipMapper;
     private final UserMapper userMapper;
-    private final UserContactMapper userContactMapper;
 
-    public ContactService(MembershipMapper membershipMapper, UserMapper userMapper,
-                          UserContactMapper userContactMapper) {
+    public ContactService(MembershipMapper membershipMapper, UserMapper userMapper) {
         this.membershipMapper = membershipMapper;
         this.userMapper = userMapper;
-        this.userContactMapper = userContactMapper;
     }
 
     /**
@@ -60,10 +55,10 @@ public class ContactService {
         if (memberIds.isEmpty()) {
             return "NOT_SHARED";
         }
-        List<UserContact> contacts = userContactMapper.selectBatchIds(memberIds);
-        boolean anyVisible = contacts.stream().anyMatch(c ->
-                Boolean.TRUE.equals(c.getPhoneVisible()) && c.getPhone() != null
-                        || Boolean.TRUE.equals(c.getQqVisible()) && c.getQq() != null);
+        List<User> users = userMapper.selectBatchIds(memberIds);
+        boolean anyVisible = users.stream().anyMatch(u ->
+                Boolean.TRUE.equals(u.getPhoneVisible()) && u.getPhone() != null
+                        || Boolean.TRUE.equals(u.getQqVisible()) && u.getQq() != null);
         return anyVisible ? "AVAILABLE" : "NOT_SHARED";
     }
 
@@ -85,16 +80,13 @@ public class ContactService {
         List<Long> memberIds = members.stream().map(Membership::getUserId).toList();
         Map<Long, User> users = userMapper.selectBatchIds(memberIds).stream()
                 .collect(Collectors.toMap(User::getId, Function.identity()));
-        Map<Long, UserContact> contacts = userContactMapper.selectBatchIds(memberIds).stream()
-                .collect(Collectors.toMap(UserContact::getUserId, Function.identity()));
 
         List<ContactMemberDTO> list = new ArrayList<>();
         boolean anyVisible = false;
         for (Membership m : members) {
             User u = users.get(m.getUserId());
-            UserContact c = contacts.get(m.getUserId());
-            String phone = c != null && Boolean.TRUE.equals(c.getPhoneVisible()) ? c.getPhone() : null;
-            String qq = c != null && Boolean.TRUE.equals(c.getQqVisible()) ? c.getQq() : null;
+            String phone = u != null && Boolean.TRUE.equals(u.getPhoneVisible()) ? u.getPhone() : null;
+            String qq = u != null && Boolean.TRUE.equals(u.getQqVisible()) ? u.getQq() : null;
             anyVisible = anyVisible || phone != null || qq != null;
             list.add(new ContactMemberDTO(m.getUserId(),
                     u == null ? "未知用户" : u.getNickname(), m.getRole().name(), phone, qq));

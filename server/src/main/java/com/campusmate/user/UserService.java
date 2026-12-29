@@ -11,15 +11,9 @@ import com.campusmate.user.dto.MeDTO;
 import com.campusmate.user.dto.MyContactDTO;
 import com.campusmate.user.dto.UpdateMeRequest;
 import com.campusmate.user.entity.User;
-import com.campusmate.user.entity.UserContact;
-import com.campusmate.user.entity.UserSkill;
-import com.campusmate.user.entity.UserSession;
 import com.campusmate.user.enums.UserRole;
 import com.campusmate.user.enums.UserStatus;
-import com.campusmate.user.mapper.UserContactMapper;
 import com.campusmate.user.mapper.UserMapper;
-import com.campusmate.user.mapper.UserSessionMapper;
-import com.campusmate.user.mapper.UserSkillMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -29,13 +23,13 @@ import org.springframework.util.StringUtils;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
 
 /**
  * 个人资料、技能、联系方式（UC-20 / UC-04）。
- * 注意：本类读 user_contact 只服务于「本人」，组队场景的联系方式必须走 ContactService（SEC-3）。
+ * V4 起技能/联系方式是 user 上的 JSON/普通列（user_skill、user_contact 已并入）。
+ * 注意：联系方式列只服务于「本人」，组队场景的联系方式必须走 ContactService（SEC-3）。
  */
 @Service
 public class UserService {
@@ -43,17 +37,11 @@ public class UserService {
     private static final Logger log = LoggerFactory.getLogger(UserService.class);
 
     private final UserMapper userMapper;
-    private final UserSkillMapper userSkillMapper;
-    private final UserContactMapper userContactMapper;
     private final ContentSafetyService contentSafety;
     private final JsonUtil json;
 
-    public UserService(UserMapper userMapper, UserSkillMapper userSkillMapper,
-                       UserContactMapper userContactMapper, ContentSafetyService contentSafety,
-                       JsonUtil json) {
+    public UserService(UserMapper userMapper, ContentSafetyService contentSafety, JsonUtil json) {
         this.userMapper = userMapper;
-        this.userSkillMapper = userSkillMapper;
-        this.userContactMapper = userContactMapper;
         this.contentSafety = contentSafety;
         this.json = json;
     }
@@ -78,9 +66,7 @@ public class UserService {
 
     public MeDTO me(long userId) {
         User user = getRequired(userId);
-        List<String> skills = userSkillMapper.selectList(
-                        new LambdaQueryWrapper<UserSkill>().eq(UserSkill::getUserId, userId))
-                .stream().map(UserSkill::getSkillName).toList();
+        List<String> skills = json.readStringList(user.getSkills());
         boolean profileCompleted = !user.getNickname().startsWith("微信用户")
                 && StringUtils.hasText(user.getGrade())
                 && StringUtils.hasText(user.getMajor())
@@ -109,30 +95,22 @@ public class UserService {
 
     @Transactional
     public MeDTO replaceSkills(long userId, List<String> skills) {
-        getRequired(userId);
+        User user = getRequired(userId);
         List<String> deduped = skills.stream().map(String::trim).filter(StringUtils::hasText).distinct().toList();
-        userSkillMapper.delete(new LambdaQueryWrapper<UserSkill>().eq(UserSkill::getUserId, userId));
-        for (String skill : deduped) {
-            UserSkill s = new UserSkill();
-            s.setUserId(userId);
-            s.setSkillName(skill);
-            userSkillMapper.insert(s);
-        }
+        user.setSkills(deduped.isEmpty() ? null : json.write(deduped));
+        userMapper.updateById(user);
         return me(userId);
     }
 
     public MyContactDTO getContact(long userId) {
-        getRequired(userId);
-        UserContact c = userContactMapper.selectById(userId);
-        if (c == null) {
-            return new MyContactDTO(userId, null, null, false, false);
-        }
-        return new MyContactDTO(userId, c.getPhone(), c.getQq(), c.getPhoneVisible(), c.getQqVisible());
+        User user = getRequired(userId);
+        return new MyContactDTO(userId, user.getPhone(), user.getQq(),
+                Boolean.TRUE.equals(user.getPhoneVisible()), Boolean.TRUE.equals(user.getQqVisible()));
     }
 
     @Transactional
     public MyContactDTO updateContact(long userId, ContactRequest req) {
-        getRequired(userId);
+        User user = getRequired(userId);
         String phone = trimToNull(req.phone());
         String qq = trimToNull(req.qq());
         if (Boolean.TRUE.equals(req.phoneVisible()) && phone == null) {
@@ -141,24 +119,11 @@ public class UserService {
         if (Boolean.TRUE.equals(req.qqVisible()) && qq == null) {
             throw new BizException(ErrorCode.VALIDATION_ERROR, "公开 QQ 前请先填写 QQ");
         }
-        UserContact c = userContactMapper.selectById(userId);
-        if (c == null) {
-            c = new UserContact();
-            c.setUserId(userId);
-            c.setPhone(phone);
-            c.setQq(qq);
-            c.setPhoneVisible(req.phoneVisible());
-            c.setQqVisible(req.qqVisible());
-            c.setUpdatedAt(LocalDateTime.now());
-            userContactMapper.insert(c);
-        } else {
-            c.setPhone(phone);
-            c.setQq(qq);
-            c.setPhoneVisible(req.phoneVisible());
-            c.setQqVisible(req.qqVisible());
-            c.setUpdatedAt(LocalDateTime.now());
-            userContactMapper.updateById(c);
-        }
+        user.setPhone(phone);
+        user.setQq(qq);
+        user.setPhoneVisible(req.phoneVisible());
+        user.setQqVisible(req.qqVisible());
+        userMapper.updateById(user);
         return getContact(userId);
     }
 

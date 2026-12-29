@@ -15,8 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Flyway V1 迁移在真实 MySQL 8 上的验证：
- * - 17 张表全部建出；
+ * Flyway 迁移在真实 MySQL 8 上的验证：
+ * - 最终表集合 14 张（V1 建 17 张，V4 轻量化并入/删除 4 张，V5 新增 buddy_post）；
  * - 生成列 pending_flag + 唯一索引实现 BR-12（同一人同一帖最多 1 条 PENDING）。
  * 本机没装 Docker 时自动跳过（CONTRIBUTING §6.1 用 Testcontainers；CI 有 Docker）。
  */
@@ -42,15 +42,37 @@ class FlywayMigrationTest {
     }
 
     @Test
-    void v1CreatesAllTables() {
+    void migrationsCreateExpectedFinalTableSet() {
         Integer count = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM information_schema.tables
                 WHERE table_schema = DATABASE() AND table_name IN (
-                  'user','user_skill','user_contact','user_session','course','course_import',
-                  'team_post','seek_post','post_skill','application','invitation','membership',
-                  'message','user_subscription','ai_cache','ai_usage','audit_log')
+                  'user','user_session','course','course_import','team_post','seek_post',
+                  'application','invitation','membership','message','user_subscription',
+                  'ai_cache','ai_usage','buddy_post')
                 """, Integer.class);
-        assertEquals(17, count);
+        assertEquals(14, count);
+        // 轻量化后已并入/删除的表不存在（V4）
+        Integer removed = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.tables
+                WHERE table_schema = DATABASE() AND table_name IN (
+                  'user_skill','user_contact','post_skill','audit_log')
+                """, Integer.class);
+        assertEquals(0, removed);
+    }
+
+    @Test
+    void buddyPostInsertWorks() {
+        jdbc.update("""
+                INSERT INTO user (id, openid, nickname, role, status)
+                VALUES (10, 'o-buddy', 'buddy', 'STUDENT', 'ACTIVE')
+                """);
+        jdbc.update("""
+                INSERT INTO buddy_post (author_id, category, description, place, meet_time, capacity, status)
+                VALUES (10, 'STUDY', '图书馆自习搭子', '图书馆三楼', NOW(3), 2, 'OPEN')
+                """);
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM buddy_post WHERE category = 'STUDY'", Integer.class);
+        assertEquals(1, count);
     }
 
     @Test

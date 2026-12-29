@@ -18,7 +18,6 @@ import com.campusmate.post.dto.MatchDTO;
 import com.campusmate.post.dto.PublicUserDTO;
 import com.campusmate.post.entity.SeekPost;
 import com.campusmate.post.entity.TeamPost;
-import com.campusmate.post.enums.PostType;
 import com.campusmate.post.enums.TeamPostStatus;
 import com.campusmate.post.mapper.TeamPostMapper;
 import com.campusmate.recruit.dto.ApplicationDTO;
@@ -188,7 +187,7 @@ public class ApplicationService {
     /** 招募帖的匹配输入（UC-10 与详情页同口径） */
     private MatchService.TeamInput teamInputFor(TeamPost post) {
         return MatchService.teamInput(post,
-                assembler.postSkills(PostType.TEAM, post.getId()),
+                json.readStringList(post.getSkills()),
                 json.readStringList(post.getTimeSlots()),
                 courseMapper.selectById(post.getCourseId()));
     }

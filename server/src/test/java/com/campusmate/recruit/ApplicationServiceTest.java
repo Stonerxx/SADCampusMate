@@ -11,7 +11,6 @@ import com.campusmate.post.dto.MatchDTO;
 import com.campusmate.post.dto.MatchFactDTO;
 import com.campusmate.post.dto.PublicUserDTO;
 import com.campusmate.post.entity.TeamPost;
-import com.campusmate.post.enums.PostType;
 import com.campusmate.post.enums.TeamPostStatus;
 import com.campusmate.post.mapper.TeamPostMapper;
 import com.campusmate.recruit.dto.ApplicationDTO;
@@ -82,6 +81,7 @@ class ApplicationServiceTest {
         post.setAuthorId(100L);
         post.setCourseId(10L);
         post.setTitle("数据库课程设计组队");
+        post.setSkills("[\"Java\"]");
         post.setTimeSlots("[\"MON_EVENING\"]");
         post.setStatus(TeamPostStatus.RECRUITING);
         post.setCreatedAt(LocalDateTime.of(2026, 12, 20, 10, 0));
@@ -110,7 +110,6 @@ class ApplicationServiceTest {
         when(assembler.users(anyCollection())).thenReturn(Map.of(
                 2L, new PublicUserDTO(2L, "小明", null, "2024级", "计算机科学与技术", List.of("Java", "MySQL")),
                 3L, new PublicUserDTO(3L, "小红", null, "2023级", "软件工程", List.of("Vue"))));
-        when(assembler.postSkills(PostType.TEAM, 1L)).thenReturn(List.of("Java"));
         Course course = new Course();
         course.setId(10L);
         course.setTargetGrade("2024级");
