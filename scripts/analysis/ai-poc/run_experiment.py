@@ -42,24 +42,25 @@ CORPUS = HERE / "corpus"
 RESULTS = HERE / "results"
 
 # ===== 与 server AiService 原样同步（AiService.java / RealLlmClient.java） =====
-MATCH_REASON_SYSTEM = ("你是校园组队平台的文案助手。根据给定的匹配事实写一句推荐理由。"
-                       "要求：只使用给定的事实，不得新增任何事实；不得承诺或评价；"
-                       "输出一句话，不超过 80 个汉字；直接输出理由，不要任何前缀或解释。")
-POLISH_SYSTEM = ("你是校园组队平台的文案助手。润色用户提供的自我介绍草稿："
-                 "修正语病与标点，让表达清晰自然；保持原意，"
-                 "不得添加用户未提供的事实（如成绩、经历、联系方式）；"
-                 "直接输出润色后的文本，不要任何前缀或解释。")
+# R2 回写后（2026-12-27 落回 server）：server 现为压缩版（原 R2 候选胜出），此处 v1 与 server 同款；
+# 原长版保留为 v2 历史对照。注意：2026-12-25 的 R2 实验数据（r2-prompt-v2.csv）中 v1=长版、v2=压缩版，
+# 与当前字典命名相反——历史行以 meta.json 的 prompt_sha256 为准对回实际提示词。
+MATCH_REASON_SYSTEM = ("根据匹配事实写一句推荐理由：只准用给定事实，禁止编造、承诺或评价；"
+                       "一句话，不超过 80 个汉字；直接输出，不要前缀或解释。")
+POLISH_SYSTEM = ("润色自我介绍草稿：只修语病、错别字与标点，不改原意；"
+                 "禁止新增任何事实、经历、承诺或联系方式；直接输出结果，不要前缀或解释。")
+MATCH_REASON_SYSTEM_V1_LONG = ("你是校园组队平台的文案助手。根据给定的匹配事实写一句推荐理由。"
+                               "要求：只使用给定的事实，不得新增任何事实；不得承诺或评价；"
+                               "输出一句话，不超过 80 个汉字；直接输出理由，不要任何前缀或解释。")
+POLISH_SYSTEM_V1_LONG = ("你是校园组队平台的文案助手。润色用户提供的自我介绍草稿："
+                         "修正语病与标点，让表达清晰自然；保持原意，"
+                         "不得添加用户未提供的事实（如成绩、经历、联系方式）；"
+                         "直接输出润色后的文本，不要任何前缀或解释。")
 # --prompt-version 实际决定发往 API 的 system 提示词：
-#   v1 与 server AiService 原样同步；v2 为 R2 候选（压缩 + 显式防幻觉措辞），只存在于 runner，
-#   R2 对比后若 v2 胜出再回写 server（改 AiService.POLISH_SYSTEM / MATCH_REASON_SYSTEM 并同步此处）。
+#   v1 = 与 server AiService 原样同步（压缩版）；v2 = 原长版历史对照（R0.5 盲评若发现压缩版语义变差可回滚比对）。
 PROMPTS = {
     "v1": {"polish": POLISH_SYSTEM, "reason": MATCH_REASON_SYSTEM},
-    "v2": {
-        "polish": ("润色自我介绍草稿：只修语病、错别字与标点，不改原意；"
-                   "禁止新增任何事实、经历、承诺或联系方式；直接输出结果，不要前缀或解释。"),
-        "reason": ("根据匹配事实写一句推荐理由：只准用给定事实，禁止编造、承诺或评价；"
-                   "一句话，不超过 80 个汉字；直接输出，不要前缀或解释。"),
-    },
+    "v2": {"polish": POLISH_SYSTEM_V1_LONG, "reason": MATCH_REASON_SYSTEM_V1_LONG},
 }
 REASON_MAX_CHARS = 80
 POLISH_MAX_CHARS = 1000

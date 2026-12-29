@@ -1,7 +1,7 @@
 # CampusMate 后端（server/）
 
-校园组队小程序服务端：Spring Boot 3.5 + MyBatis-Plus + MySQL 8 + Flyway。
-API 契约见 [`docs/design/03-api-permissions-events.md`](../docs/design/03-api-permissions-events.md)（冻结 v0，前端据此联调）。
+校园组队小程序服务端：Spring Boot 3.5.6 + MyBatis-Plus 3.5.9 + MySQL 8 + Flyway。
+API 契约见 [`docs/design/03-api-permissions-events.md`](../docs/design/03-api-permissions-events.md)（v0 冻结，实现增量记录于 §2.7–2.11）。
 
 ## 运行前置
 
@@ -18,7 +18,7 @@ mysql -uroot -p < ../scripts/setup-db.sql
 # 2. 本地配置（已 gitignore；从模板复制）
 cp src/main/resources/application-local.yml.example src/main/resources/application-local.yml
 
-# 3. 启动（自动执行 Flyway 迁移 V1/V2）
+# 3. 启动（自动执行 Flyway 迁移 V1/V2/V3）
 mvn spring-boot:run
 ```
 
@@ -40,9 +40,10 @@ curl http://localhost:8080/api/v1/me -H "Authorization: Bearer <accessToken>"
 ## 测试与冒烟
 
 ```bash
-mvn test                     # 单元测试（50 个；Testcontainers 迁移测试需 Docker，无 Docker 自动跳过）
+mvn test                     # 单元测试（75 个；Testcontainers 迁移测试需 Docker，无 Docker 自动跳过）
 bash ../scripts/smoke/ai/ai-smoke.sh              # AI 切片（润色/推荐理由/配额/缓存）
 bash ../scripts/smoke/notify/notify-smoke.sh      # 订阅消息（授权/推送/扣减/SKIPPED）
+bash ../scripts/smoke/pr10-e2e.sh                 # 前后端契约端到端（匹配字段/timeSlot/消息移除，37 项断言）
 ```
 
 其余请求样例（登录/发帖/申请/邀请/联系方式/消息）见 `../scripts/smoke/`。

@@ -1,5 +1,7 @@
 package com.campusmate.ai;
 
+import com.campusmate.ai.dto.MatchReasonRequest;
+import com.campusmate.ai.dto.MatchReasonResponse;
 import com.campusmate.ai.dto.PolishRequest;
 import com.campusmate.ai.dto.PolishResponse;
 import com.campusmate.ai.entity.AiCache;
@@ -9,12 +11,17 @@ import com.campusmate.common.config.AppProperties;
 import com.campusmate.common.error.BizException;
 import com.campusmate.common.error.ErrorCode;
 import com.campusmate.common.util.JsonUtil;
+import com.campusmate.course.entity.Course;
 import com.campusmate.course.mapper.CourseMapper;
 import com.campusmate.post.SeekPostService;
 import com.campusmate.post.TeamPostService;
+import com.campusmate.post.dto.MatchDTO;
+import com.campusmate.post.dto.MatchFactDTO;
+import com.campusmate.post.entity.TeamPost;
 import com.campusmate.post.mapper.SeekPostMapper;
 import com.campusmate.post.mapper.TeamPostMapper;
 import com.campusmate.support.FakeHttpServer;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -134,6 +141,59 @@ class AiServiceTest {
 
             assertEquals(ErrorCode.LLM_UNAVAILABLE, error.getCode());
             verify(aiCacheMapper, never()).insert(any(AiCache.class));
+        }
+    }
+
+    /** R0 回写：请求体必须显式关闭 thinking，polish max_tokens=300（R1a），提示词为 v2 压缩版（R2）。 */
+    @Test
+    void polishRequestCarriesThinkingDisabledAndV2Prompt() throws Exception {
+        try (FakeHttpServer server = new FakeHttpServer(List.of(new FakeHttpServer.Response(
+                "200 OK", "{\"choices\":[{\"message\":{\"content\":\"润色后的草稿\"}}]}")))) {
+            AiService service = newService(server.port());
+            when(aiUsageMapper.getLock(anyString(), anyInt())).thenReturn(1);
+
+            service.polish(1L, new PolishRequest("大家好，我擅长java，想找队友"));
+
+            assertTrue(server.awaitAllServed(2000), "假服务器应收到 1 个请求");
+            JsonNode body = new ObjectMapper().readTree(server.requestBodies().get(0));
+            assertEquals("disabled", body.path("thinking").path("type").asText(),
+                    "请求体必须含 thinking=disabled: " + body);
+            assertEquals(300, body.path("max_tokens").asInt(), "polish max_tokens 应为 300: " + body);
+            String system = body.path("messages").path(0).path("content").asText();
+            assertTrue(system.contains("禁止新增任何事实"), "polish 提示词应为 v2 压缩版: " + system);
+        }
+    }
+
+    /** R1b 回写：match-reason max_tokens=150；提示词 v2（禁止编造措辞）。 */
+    @Test
+    void matchReasonRequestCarriesMaxTokens150AndV2Prompt() throws Exception {
+        try (FakeHttpServer server = new FakeHttpServer(List.of(new FakeHttpServer.Response(
+                "200 OK", "{\"choices\":[{\"message\":{\"content\":\"目标课程相同，推荐加入\"}}]}")))) {
+            AiService service = newService(server.port());
+            when(aiUsageMapper.getLock(anyString(), anyInt())).thenReturn(1);
+            when(teamPostService.viewerMatch(1L, 10L, null)).thenReturn(new MatchDTO(
+                    49, List.of(new MatchFactDTO("COURSE_SAME", 30, "目标课程相同"),
+                    new MatchFactDTO("SKILL_OVERLAP", 19, "技能匹配 3/4")),
+                    "理由", "TEMPLATE", "SEEK_POST", 100));
+            TeamPost post = new TeamPost();
+            post.setCourseId(10L);
+            post.setRoleRequirements("后端 1 人");
+            when(teamPostMapper.selectById(10L)).thenReturn(post);
+            Course course = new Course();
+            course.setName("数据库课程设计");
+            when(courseMapper.selectById(10L)).thenReturn(course);
+
+            MatchReasonResponse resp = service.matchReason(1L, new MatchReasonRequest(10L, null));
+
+            assertTrue(server.awaitAllServed(2000), "假服务器应收到 1 个请求");
+            JsonNode body = new ObjectMapper().readTree(server.requestBodies().get(0));
+            assertEquals("disabled", body.path("thinking").path("type").asText(),
+                    "请求体必须含 thinking=disabled: " + body);
+            assertEquals(150, body.path("max_tokens").asInt(), "reason max_tokens 应为 150: " + body);
+            String system = body.path("messages").path(0).path("content").asText();
+            assertTrue(system.contains("禁止编造"), "reason 提示词应为 v2 压缩版: " + system);
+            assertEquals("目标课程相同，推荐加入", resp.reason());
+            assertEquals("LLM", resp.reasonSource());
         }
     }
 }
