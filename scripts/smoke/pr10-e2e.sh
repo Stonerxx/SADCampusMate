@@ -68,8 +68,10 @@ py() { python "$TMP/py.py" "$@"; }
 cat > "$TMP/patch-a.json" <<'JSON'
 {"nickname":"张三甲","grade":"2023级","major":"计算机科学与技术","timeSlots":["MON_EVENING","WED_EVENING","SAT_AM"]}
 JSON
-cat > "$TMP/team.json" <<'JSON'
-{"courseId":1,"title":"数据库课设招后端","description":"已有前端和文档，缺一名熟悉 Spring Boot 的同学","capacity":4,"roleRequirements":"后端 1 人，熟悉 Spring Boot / MySQL","skills":["Java","Spring Boot","MySQL"],"timeSlots":["MON_EVENING","WED_EVENING","SAT_AM"],"location":"图书馆 3 楼","deadline":"2026-12-30T23:59:59+08:00","validityDays":7}
+# 截止时间取「现在 + 6 天」：不依赖运行日期，且恒满足 deadline ≤ now+7d（BR-5）
+DEADLINE=$(python -c "from datetime import datetime,timedelta,timezone; print((datetime.now(timezone(timedelta(hours=8)))+timedelta(days=6)).strftime('%Y-%m-%dT%H:%M:%S+08:00'))")
+cat > "$TMP/team.json" <<JSON
+{"courseId":1,"title":"数据库课设招后端","description":"已有前端和文档，缺一名熟悉 Spring Boot 的同学","capacity":4,"roleRequirements":"后端 1 人，熟悉 Spring Boot / MySQL","skills":["Java","Spring Boot","MySQL"],"timeSlots":["MON_EVENING","WED_EVENING","SAT_AM"],"location":"图书馆 3 楼","deadline":"$DEADLINE","validityDays":7}
 JSON
 cat > "$TMP/patch-b.json" <<'JSON'
 {"nickname":"李四乙","grade":"2022级","major":"软件工程","timeSlots":["MON_EVENING","SAT_AM"]}
@@ -199,6 +201,24 @@ eq "PATCH timeSlots=[] 清空生效" "$(py get "$TMP/b-me2.json" data.timeSlots)
 echo "== 8. 匿名详情不返回 match =="
 curl -s "$BASE/team-posts/$TEAM" > "$TMP/anon.json"
 eq "匿名详情 match 为 null" "$(py get "$TMP/anon.json" data.match)" "NULL"
+
+echo "== 9. 联系方式：保存后清空（显式 set null，PR #19 评审） =="
+cat > "$TMP/contact-set.json" <<'JSON'
+{"phone":"13800000000","qq":"12345678","phoneVisible":true,"qqVisible":false}
+JSON
+curl -s -X PUT "$BASE/me/contact" -H "$AH" -H "Content-Type: application/json" --data-binary @"$TMP/contact-set.json" > "$TMP/contact-set-resp.json"
+eq "保存联系方式 code=OK" "$(py get "$TMP/contact-set-resp.json" code)" "OK"
+eq "保存后返回 phone" "$(py get "$TMP/contact-set-resp.json" data.phone)" "13800000000"
+
+cat > "$TMP/contact-clear.json" <<'JSON'
+{"phone":null,"qq":null,"phoneVisible":false,"qqVisible":false}
+JSON
+curl -s -X PUT "$BASE/me/contact" -H "$AH" -H "Content-Type: application/json" --data-binary @"$TMP/contact-clear.json" > "$TMP/contact-clear-resp.json"
+eq "清空联系方式 code=OK" "$(py get "$TMP/contact-clear-resp.json" code)" "OK"
+eq "清空后返回 phone=null" "$(py get "$TMP/contact-clear-resp.json" data.phone)" "NULL"
+eq "清空后返回 qq=null" "$(py get "$TMP/contact-clear-resp.json" data.qq)" "NULL"
+curl -s "$BASE/me/contact" -H "$AH" > "$TMP/contact-me.json"
+eq "GET /me/contact 持久化清空 phone=null" "$(py get "$TMP/contact-me.json" data.phone)" "NULL"
 
 echo
 echo "结果：$PASS 通过 / $FAIL 失败"

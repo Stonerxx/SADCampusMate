@@ -277,7 +277,7 @@ UNIQUE KEY uk_member_active (team_post_id, user_id, active_flag)
 
 索引：`idx_buddy_status_created(status, created_at)`、`idx_buddy_author(author_id, status)`。
 
-**轻量化取舍（答辩反馈整改）**：只新增 1 张表；不建申请/成员/审批表，感兴趣的同学经消息中心（`message`）私信作者，搭子关系线下确认；不关联课程、不建技能标签；不做过期自动流转（搭子时间性强，作者自行关闭）。
+**轻量化取舍（答辩反馈整改）**：只新增 1 张表；不建申请/成员/审批表，感兴趣的同学经「私信作者」接口（`POST /buddy-posts/{id}/contact`）向作者落一条 `BUDDY_CONTACT` 站内消息（复用 `message`，不建回复链路），搭子关系线下确认；不关联课程、不建技能标签；不做过期自动流转（搭子时间性强，作者自行关闭）。
 
 ---
 
@@ -292,7 +292,7 @@ UNIQUE KEY uk_member_active (team_post_id, user_id, active_flag)
 | `InvitationStatus` | `PENDING`, `ACCEPTED`, `REJECTED`, `INVALIDATED`, `WITHDRAWN`(P1) |
 | `MembershipStatus` | `ACTIVE`, `ENDED` |
 | `MembershipRole` | `INITIATOR`, `MEMBER` |
-| `MessageType` | `APPLICATION_CREATED`, `APPLICATION_APPROVED`, `APPLICATION_REJECTED`, `APPLICATION_INVALIDATED`, `INVITATION_CREATED`, `INVITATION_ACCEPTED`, `INVITATION_REJECTED`, `INVITATION_INVALIDATED`, `POST_EXPIRING`, `POST_EXPIRED`, `MEMBERSHIP_ENDED`, `SYSTEM` |
+| `MessageType` | `APPLICATION_CREATED`, `APPLICATION_APPROVED`, `APPLICATION_REJECTED`, `APPLICATION_INVALIDATED`, `INVITATION_CREATED`, `INVITATION_ACCEPTED`, `INVITATION_REJECTED`, `INVITATION_INVALIDATED`, `POST_EXPIRING`, `POST_EXPIRED`, `MEMBERSHIP_ENDED`, `BUDDY_CONTACT`, `SYSTEM` |
 | `PushStatus` | `PENDING`, `SENT`, `FAILED`, `SKIPPED` |
 | `AiScene` | `MATCH_REASON`, `POLISH` |
 

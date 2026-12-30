@@ -188,11 +188,12 @@
 | 接口 | 说明 |
 |---|---|
 | `POST /buddy-posts` | 发布搭子帖：`category ∈ MEAL/STUDY/SPORT/RIDE/SHOPPING/OTHER`、`description`（≤500，过内容安全）、`place`、`meetTime`（可选，须晚于当前）、`capacity`（可选 2–20，空=不限） |
-| `GET /buddy-posts` | 搭子广场：`category`/`status`（默认 OPEN）/`q`（匹配 description/place）筛选，分页（size ≤50） |
+| `GET /buddy-posts` | 搭子广场（匿名可看）：`category`/`status`（默认 OPEN）/`q`（匹配 description/place）筛选，分页（size ≤50） |
 | `GET /buddy-posts/{id}` | 详情（匿名可看，含 `isAuthor`） |
+| `POST /buddy-posts/{id}/contact` | 登录；感兴趣者私信作者（`message` ≤200，过内容安全）：落一条 `BUDDY_CONTACT` 站内消息给作者；仅 OPEN 帖、非作者本人；不推送订阅消息 |
 | `POST /buddy-posts/{id}/close` | 仅作者；OPEN → CLOSED（幂等，已关闭直接返回详情） |
 
-轻量化取舍：不建申请/成员/审批接口，感兴趣者经消息中心私信作者（复用 `message`）；搭子帖不产生订阅事件、无过期自动流转（作者自行关闭）；`buddy_post.description` 不含联系方式（BR-19），作者公开信息沿用 `PublicUserDTO`（SEC-3）。
+轻量化取舍：不建申请/成员/审批接口与 IM 会话；感兴趣者经「私信作者」接口落站内消息（复用 `message`，不建回复链路），搭子关系线下确认；搭子帖不产生订阅事件、无过期自动流转（作者自行关闭）；`buddy_post.description` 不含联系方式（BR-19），作者公开信息沿用 `PublicUserDTO`（SEC-3）。
 
 ---
 
@@ -378,6 +379,7 @@ GET /api/v1/team-posts/101/contacts
 | CSV 导入课程 | ❌ | ❌ | ❌ | ❌ | ✅ |
 | 浏览搭子广场/详情 | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 发布搭子帖 | ❌ | ✅ | ✅ | ✅ | ✅ |
+| 私信搭子作者 | ❌ | ✅（非自己帖子） | ✅（非自己帖子） | ✅（非自己帖子） | ✅（非自己帖子） |
 | 关闭搭子帖 | ❌ | ❌ | ✅（仅自己帖子） | ❌ | ❌ |
 | 查看审计日志（P1） | ❌ | ❌ | ❌ | ❌ | ✅ |
 
@@ -463,6 +465,7 @@ GET /api/v1/team-posts/101/contacts
 | `POST_EXPIRING` | 作者 | 到期前 1 天 | ✅ | `T5` |
 | `POST_EXPIRED` | 作者 | 到期任务 | ✅ | `T5` |
 | `MEMBERSHIP_ENDED` | 对方/全员 | 退出/结束组队 | ✅ | `T5` |
+| `BUDDY_CONTACT` | 搭子帖作者 | 感兴趣者私信 | ✅ | —（MVP 不推送） |
 
 ### 7.2 模板映射
 

@@ -13,6 +13,8 @@ import com.campusmate.common.api.PageResult;
 import com.campusmate.common.error.BizException;
 import com.campusmate.common.error.ErrorCode;
 import com.campusmate.common.security.ContentSafetyService;
+import com.campusmate.message.MessageService;
+import com.campusmate.message.enums.MessageType;
 import com.campusmate.post.PostAssembler;
 import com.campusmate.post.dto.PublicUserDTO;
 import org.slf4j.Logger;
@@ -30,7 +32,8 @@ import java.util.Map;
  * 校园搭子（MVP，GitHub #17）。
  * 轻量化设计：
  * - 只维护 buddy_post 单表；不建申请/成员/审批表；
- * - 感兴趣的同学通过现有消息中心（message）私信作者，搭子关系线下确认；
+ * - 感兴趣的同学通过「私信作者」接口落一条站内消息（复用 message，BUDDY_CONTACT），
+ *   搭子关系线下确认（不建 IM 会话/回复，MVP 取舍）；
  * - 状态机只有 OPEN/CLOSED（作者关闭），不做过期自动流转（02-state-machines.md §6）；
  * - 内容过审复用 ContentSafetyService，联系方式隐私沿用 BR-19。
  */
@@ -42,12 +45,14 @@ public class BuddyPostService {
     private final BuddyPostMapper buddyPostMapper;
     private final PostAssembler assembler;
     private final ContentSafetyService contentSafety;
+    private final MessageService messageService;
 
     public BuddyPostService(BuddyPostMapper buddyPostMapper, PostAssembler assembler,
-                            ContentSafetyService contentSafety) {
+                            ContentSafetyService contentSafety, MessageService messageService) {
         this.buddyPostMapper = buddyPostMapper;
         this.assembler = assembler;
         this.contentSafety = contentSafety;
+        this.messageService = messageService;
     }
 
     // ============================== 发布 ==============================
@@ -128,6 +133,29 @@ public class BuddyPostService {
             buddyPostMapper.updateById(post);
         }
         return toDTO(post, assembler.user(post.getAuthorId()), true);
+    }
+
+    // ============================== 私信作者 ==============================
+
+    /**
+     * 感兴趣者向作者发起意向（03 §2.12）：落一条站内消息（BUDDY_CONTACT，不推送订阅消息）。
+     * 仅 OPEN 帖、仅非作者本人；内容过内容安全（BR-19：标题由系统生成，内容为用户自述）。
+     */
+    @Transactional
+    public void contact(long senderId, long id, String message) {
+        BuddyPost post = requirePost(id);
+        if (post.getAuthorId().equals(senderId)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "不能私信自己发布的搭子帖");
+        }
+        if (post.getStatus() != BuddyPostStatus.OPEN) {
+            throw new BizException(ErrorCode.INVALID_STATE_TRANSITION, "搭子帖已关闭，无法私信作者");
+        }
+        contentSafety.check(message, "message");
+        PublicUserDTO sender = assembler.user(senderId);
+        messageService.create(post.getAuthorId(), MessageType.BUDDY_CONTACT,
+                "【" + sender.nickname() + "】对你的搭子帖感兴趣", message,
+                Map.of("buddyPostId", id, "senderUserId", senderId));
+        log.info("私信搭子作者 buddyPost={} sender={} author={}", id, senderId, post.getAuthorId());
     }
 
     // ============================== 内部工具 ==============================

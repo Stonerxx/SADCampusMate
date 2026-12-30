@@ -47,8 +47,10 @@ RESULTS = HERE / "results"
 # 与当前字典命名相反——历史行以 meta.json 的 prompt_sha256 为准对回实际提示词。
 MATCH_REASON_SYSTEM = ("根据匹配事实写一句推荐理由：只准用给定事实，禁止编造、承诺或评价；"
                        "一句话，不超过 80 个汉字；直接输出，不要前缀或解释。")
+# 2026-12-30（PR #19 评审）：补回「逐字保留联系方式占位符」约束（与 AiService 同步）
 POLISH_SYSTEM = ("润色自我介绍草稿：只修语病、错别字与标点，不改原意；"
-                 "禁止新增任何事实、经历、承诺或联系方式；直接输出结果，不要前缀或解释。")
+                 "禁止新增任何事实、经历、承诺或联系方式；逐字保留原文中所有【已隐藏联系方式N】占位符，"
+                 "编号和出现次数必须一致；直接输出结果，不要前缀或解释。")
 MATCH_REASON_SYSTEM_V1_LONG = ("你是校园组队平台的文案助手。根据给定的匹配事实写一句推荐理由。"
                                "要求：只使用给定的事实，不得新增任何事实；不得承诺或评价；"
                                "输出一句话，不超过 80 个汉字；直接输出理由，不要任何前缀或解释。")
@@ -211,6 +213,16 @@ def auto_check(scene, output, input_text):
     return tags
 
 
+def placeholder_check(cleaned_masked, sent_masked):
+    """与 AiService.polish 同口径（PR #19 评审补充）：输出（清理后、恢复前）的
+    【已隐藏联系方式N】占位符集合必须与发送的打码版完全一致——缺失/多出/编号变化 →
+    服务器会因「联系方式占位符不完整或已被修改」返回 503，且恢复后建议稿缺联系方式。"""
+    def phs(text):
+        return sorted(re.findall(r"【已隐藏联系方式\d+】", text or ""))
+
+    return ["占位符不完整或已修改"] if phs(cleaned_masked) != phs(sent_masked) else []
+
+
 def template_reason(user_prompt):
     """与 MockLlmClient.templateFromPrompt 同口径：降级模板句式（基线对比用）。"""
     marker = "匹配事实："
@@ -326,6 +338,9 @@ def run_sample(scene, sample, args, out_rows):
     # 截断判定：模型侧被 max_tokens 截断（finish_reason=length），或截断前的长度已超字符上限
     # （不能用 len(raw)>len(cleaned)：清理去标点也有长度差；恰等于上限不算截断）。
     truncated = "Y" if (finish_reason == "length" or len(restored) > cap) else ""
+    checks = auto_check(scene, output, original)
+    if scene == "polish":
+        checks += placeholder_check(cleaned, sent)  # 恢复前校验占位符（与服务器 503 校验同口径）
     out_rows.append(dict(
         sample_id=sample["id"], label=sample["label"], scene=scene, mode="api",
         prompt_chars=len(user),
@@ -336,7 +351,7 @@ def run_sample(scene, sample, args, out_rows):
         latency_ms=round(latency_ms, 1),
         raw_len=len(content), cleaned_len=len(output),
         truncated=truncated, finish_reason=finish_reason,
-        auto_checks=";".join(auto_check(scene, output, original)), **meta,
+        auto_checks=";".join(checks), **meta,
         output=output,
     ))
 

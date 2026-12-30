@@ -1,6 +1,7 @@
 package com.campusmate.user;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.campusmate.common.error.BizException;
 import com.campusmate.common.error.ErrorCode;
 import com.campusmate.common.security.ContentSafetyService;
@@ -110,7 +111,7 @@ public class UserService {
 
     @Transactional
     public MyContactDTO updateContact(long userId, ContactRequest req) {
-        User user = getRequired(userId);
+        getRequired(userId);
         String phone = trimToNull(req.phone());
         String qq = trimToNull(req.qq());
         if (Boolean.TRUE.equals(req.phoneVisible()) && phone == null) {
@@ -119,11 +120,14 @@ public class UserService {
         if (Boolean.TRUE.equals(req.qqVisible()) && qq == null) {
             throw new BizException(ErrorCode.VALIDATION_ERROR, "公开 QQ 前请先填写 QQ");
         }
-        user.setPhone(phone);
-        user.setQq(qq);
-        user.setPhoneVisible(req.phoneVisible());
-        user.setQqVisible(req.qqVisible());
-        userMapper.updateById(user);
+        // 用 update wrapper 显式 set（含 null）：updateById 忽略 null 字段，
+        // 传 phone/qq=null 表示删除（ContactRequest 契约），必须真正清空列。
+        userMapper.update(null, new LambdaUpdateWrapper<User>()
+                .eq(User::getId, userId)
+                .set(User::getPhone, phone)
+                .set(User::getQq, qq)
+                .set(User::getPhoneVisible, req.phoneVisible())
+                .set(User::getQqVisible, req.qqVisible()));
         return getContact(userId);
     }
 

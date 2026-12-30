@@ -74,11 +74,14 @@ public class AiService {
     static final Duration CACHE_TTL = Duration.ofHours(24);
 
     /** 提示词固定模板（AI-PRI-2）。v2 压缩版（R2 实验回写：输入 token -16%/-15%，输出无回归；
-     *  2026-12-25 实验，2026-12-27 落回 server；原长版见 scripts/analysis/ai-poc/run_experiment.py 历史对照）。 */
+     *  2026-12-25 实验，2026-12-27 落回 server；原长版见 scripts/analysis/ai-poc/run_experiment.py 历史对照。
+     *  2026-12-30（PR #19 评审）：补回「逐字保留联系方式占位符」约束——服务端 polish 会校验
+     *  输出占位符集合与输入一致，不一致返回 503，提示词必须明确要求（原长版规则 5）。 */
     static final String MATCH_REASON_SYSTEM = "根据匹配事实写一句推荐理由：只准用给定事实，禁止编造、承诺或评价；"
             + "一句话，不超过 80 个汉字；直接输出，不要前缀或解释。";
     static final String POLISH_SYSTEM = "润色自我介绍草稿：只修语病、错别字与标点，不改原意；"
-            + "禁止新增任何事实、经历、承诺或联系方式；直接输出结果，不要前缀或解释。";
+            + "禁止新增任何事实、经历、承诺或联系方式；逐字保留原文中所有【已隐藏联系方式N】占位符，"
+            + "编号和出现次数必须一致；直接输出结果，不要前缀或解释。";
 
     private final AppProperties props;
     private final TeamPostService teamPostService;

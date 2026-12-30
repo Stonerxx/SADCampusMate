@@ -16,7 +16,7 @@ public enum TemplateCode {
 
     public static final List<TemplateCode> ALL = List.of(values());
 
-    /** 站内消息事件 → 订阅模板；SYSTEM 不推送。 */
+    /** 站内消息事件 → 订阅模板；SYSTEM/BUDDY_CONTACT 不推送（无对应订阅模板）。 */
     public static TemplateCode of(MessageType type) {
         return switch (type) {
             case APPLICATION_CREATED -> T1;
@@ -25,7 +25,7 @@ public enum TemplateCode {
             case INVITATION_ACCEPTED, INVITATION_REJECTED -> T4;
             case APPLICATION_INVALIDATED, INVITATION_INVALIDATED,
                     POST_EXPIRING, POST_EXPIRED, MEMBERSHIP_ENDED -> T5;
-            case SYSTEM -> null;
+            case BUDDY_CONTACT, SYSTEM -> null;
         };
     }
 

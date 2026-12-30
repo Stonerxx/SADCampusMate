@@ -43,6 +43,28 @@ elif mode == "author-nick":
 elif mode == "eq-str":
     v = g(d, sys.argv[3])
     print("yes" if v == sys.argv[4] else "no")
+elif mode == "msg-buddy":
+    items = g(d, "data.items") or []
+    for it in items:
+        p = it.get("payload") or {}
+        if str(p.get("buddyPostId")) == sys.argv[3]:
+            print(out(it.get(sys.argv[4])))
+            break
+    else:
+        print("ABSENT")
+elif mode == "msg-buddy-title":
+    # 标题含中文昵称：昵称从登录响应读入、比较在 python 内完成，bash 层只收 yes/no（GBK 控制台安全）
+    items = g(d, "data.items") or []
+    login = json.load(open(sys.argv[4], encoding="utf-8"))
+    nickname = g(login, "data.user.nickname")
+    want = "【" + (nickname or "") + "】对你的搭子帖感兴趣"
+    for it in items:
+        p = it.get("payload") or {}
+        if str(p.get("buddyPostId")) == sys.argv[3]:
+            print("yes" if (it.get("title") or "") == want else "no")
+            break
+    else:
+        print("no")
 PY
 py() { python "$TMP/py.py" "$@"; }
 
@@ -55,9 +77,10 @@ curl -s -X POST "$BASE/auth/login" -H "X-DEV-OPENID: $B" > "$TMP/b-login.json"
 TB=$(py get "$TMP/b-login.json" data.accessToken)
 eq "B 登录" "$(py get "$TMP/b-login.json" code)" "OK"
 
-# ---- A 发布搭子帖 ----
-cat > "$TMP/create.json" <<'JSON'
-{"category":"STUDY","description":"期末周图书馆自习搭子，互相监督","place":"图书馆三楼","meetTime":"2027-01-05T19:00:00","capacity":4}
+# ---- A 发布搭子帖（meetTime 取「现在 + 2 天」，不依赖运行日期） ----
+MEET=$(python -c "from datetime import datetime,timedelta; print((datetime.now()+timedelta(days=2)).strftime('%Y-%m-%dT%H:%M:%S'))")
+cat > "$TMP/create.json" <<JSON
+{"category":"STUDY","description":"期末周图书馆自习搭子，互相监督","place":"图书馆三楼","meetTime":"$MEET","capacity":4}
 JSON
 curl -s -X POST "$BASE/buddy-posts" -H "Authorization: Bearer $TA" \
   -H "Content-Type: application/json" --data-binary @"$TMP/create.json" > "$TMP/create-resp.json"
@@ -83,6 +106,14 @@ curl -s -X POST "$BASE/buddy-posts" -H "Authorization: Bearer $TA" \
   -H "Content-Type: application/json" --data-binary @"$TMP/badcat.json" > "$TMP/badcat-resp.json"
 eq "非法分类被拒 code=VALIDATION_ERROR" "$(py get "$TMP/badcat-resp.json" code)" "VALIDATION_ERROR"
 
+# ---- 匿名浏览（03 §2.12：搭子广场/详情匿名可看，PR #19 评审） ----
+curl -s "$BASE/buddy-posts" > "$TMP/anon-list.json"
+eq "匿名列表 code=OK" "$(py get "$TMP/anon-list.json" code)" "OK"
+eq "匿名列表 total>=1" "$(py total-ge "$TMP/anon-list.json" 1)" "yes"
+curl -s "$BASE/buddy-posts/$BP" > "$TMP/anon-detail.json"
+eq "匿名详情 code=OK" "$(py get "$TMP/anon-detail.json" code)" "OK"
+eq "匿名详情 isAuthor=false" "$(py get "$TMP/anon-detail.json" data.isAuthor)" "false"
+
 # ---- B 浏览搭子广场 ----
 curl -s "$BASE/buddy-posts?category=STUDY" -H "Authorization: Bearer $TB" > "$TMP/list.json"
 eq "列表 code=OK" "$(py get "$TMP/list.json" code)" "OK"
@@ -99,6 +130,22 @@ eq "详情不含联系方式字段" "$(py get "$TMP/detail.json" data.phone)" "N
 curl -s "$BASE/buddy-posts?q=%E5%9B%BE%E4%B9%A6%E9%A6%86" -H "Authorization: Bearer $TB" > "$TMP/search.json"
 eq "关键词搜索 total>=1" "$(py total-ge "$TMP/search.json" 1)" "yes"
 
+# ---- B 私信作者（BUDDY_CONTACT，PR #19 评审：搭子联系闭环） ----
+cat > "$TMP/contact.json" <<'JSON'
+{"message":"你好，我也在准备期末周，一起吗"}
+JSON
+curl -s -X POST "$BASE/buddy-posts/$BP/contact" -H "Authorization: Bearer $TB" \
+  -H "Content-Type: application/json" --data-binary @"$TMP/contact.json" > "$TMP/contact-resp.json"
+eq "B 私信作者 code=OK" "$(py get "$TMP/contact-resp.json" code)" "OK"
+
+curl -s "$BASE/buddy-posts/$BP/contact" -X POST -H "Authorization: Bearer $TA" \
+  -H "Content-Type: application/json" --data-binary @"$TMP/contact.json" > "$TMP/self-contact.json"
+eq "作者私信自己被拒 code=FORBIDDEN" "$(py get "$TMP/self-contact.json" code)" "FORBIDDEN"
+
+curl -s "$BASE/messages?size=50" -H "Authorization: Bearer $TA" > "$TMP/a-msgs.json"
+eq "A 收到私信 type=BUDDY_CONTACT" "$(py msg-buddy "$TMP/a-msgs.json" "$BP" type)" "BUDDY_CONTACT"
+eq "A 收到私信标题含 B 昵称" "$(py msg-buddy-title "$TMP/a-msgs.json" "$BP" "$TMP/b-login.json")" "yes"
+
 # ---- B 不能关 A 的帖 ----
 curl -s -X POST "$BASE/buddy-posts/$BP/close" -H "Authorization: Bearer $TB" > "$TMP/b-close.json"
 eq "非作者关闭被拒 code=FORBIDDEN" "$(py get "$TMP/b-close.json" code)" "FORBIDDEN"
@@ -106,6 +153,11 @@ eq "非作者关闭被拒 code=FORBIDDEN" "$(py get "$TMP/b-close.json" code)" "
 # ---- A 关闭 ----
 curl -s -X POST "$BASE/buddy-posts/$BP/close" -H "Authorization: Bearer $TA" > "$TMP/a-close.json"
 eq "作者关闭 status=CLOSED" "$(py get "$TMP/a-close.json" data.status)" "CLOSED"
+
+# ---- 关闭后不能再私信作者 ----
+curl -s -X POST "$BASE/buddy-posts/$BP/contact" -H "Authorization: Bearer $TB" \
+  -H "Content-Type: application/json" --data-binary @"$TMP/contact.json" > "$TMP/contact-closed.json"
+eq "关闭帖私信被拒 code=INVALID_STATE_TRANSITION" "$(py get "$TMP/contact-closed.json" code)" "INVALID_STATE_TRANSITION"
 
 # ---- 关闭后默认列表不再返回（默认只看 OPEN） ----
 curl -s "$BASE/buddy-posts" -H "Authorization: Bearer $TB" > "$TMP/list2.json"

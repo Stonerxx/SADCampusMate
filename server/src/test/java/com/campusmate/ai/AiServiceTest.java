@@ -161,6 +161,8 @@ class AiServiceTest {
             assertEquals(300, body.path("max_tokens").asInt(), "polish max_tokens 应为 300: " + body);
             String system = body.path("messages").path(0).path("content").asText();
             assertTrue(system.contains("禁止新增任何事实"), "polish 提示词应为 v2 压缩版: " + system);
+            // PR #19 评审：占位符逐字保留约束必须留在提示词里（输出占位符不一致 → 服务器 503）
+            assertTrue(system.contains("已隐藏联系方式"), "polish 提示词必须含占位符保留约束: " + system);
         }
     }
 

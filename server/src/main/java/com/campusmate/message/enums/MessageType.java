@@ -17,6 +17,7 @@ public enum MessageType {
     POST_EXPIRING,
     POST_EXPIRED,
     MEMBERSHIP_ENDED,
+    BUDDY_CONTACT,
     SYSTEM;
 
     @EnumValue
