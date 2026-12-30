@@ -6,13 +6,10 @@ import com.campusmate.common.error.ErrorCode;
 import com.campusmate.common.util.JsonUtil;
 import com.campusmate.post.dto.MatchDTO;
 import com.campusmate.post.entity.SeekPost;
-import com.campusmate.post.enums.PostType;
 import com.campusmate.post.enums.SeekPostStatus;
 import com.campusmate.post.mapper.SeekPostMapper;
 import com.campusmate.user.entity.User;
-import com.campusmate.user.entity.UserSkill;
 import com.campusmate.user.mapper.UserMapper;
-import com.campusmate.user.mapper.UserSkillMapper;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -32,19 +29,14 @@ import java.util.Map;
 public class StudentMatchService {
 
     private final UserMapper userMapper;
-    private final UserSkillMapper userSkillMapper;
     private final SeekPostMapper seekPostMapper;
-    private final PostAssembler assembler;
     private final MatchService matchService;
     private final JsonUtil json;
 
-    public StudentMatchService(UserMapper userMapper, UserSkillMapper userSkillMapper,
-                               SeekPostMapper seekPostMapper, PostAssembler assembler,
+    public StudentMatchService(UserMapper userMapper, SeekPostMapper seekPostMapper,
                                MatchService matchService, JsonUtil json) {
         this.userMapper = userMapper;
-        this.userSkillMapper = userSkillMapper;
         this.seekPostMapper = seekPostMapper;
-        this.assembler = assembler;
         this.matchService = matchService;
         this.json = json;
     }
@@ -61,14 +53,10 @@ public class StudentMatchService {
         if (studentIds == null || studentIds.isEmpty()) {
             return Map.of();
         }
-        Map<Long, List<String>> skills = userSkillMapper.selectList(new LambdaQueryWrapper<UserSkill>()
-                        .in(UserSkill::getUserId, studentIds)).stream()
-                .collect(java.util.stream.Collectors.groupingBy(UserSkill::getUserId,
-                        java.util.stream.Collectors.mapping(UserSkill::getSkillName, java.util.stream.Collectors.toList())));
         Map<Long, StudentProfile> result = new HashMap<>();
         for (User u : userMapper.selectBatchIds(studentIds)) {
             result.put(u.getId(), new StudentProfile(u.getGrade(), u.getMajor(),
-                    skills.getOrDefault(u.getId(), List.of()), json.readStringList(u.getTimeSlots())));
+                    json.readStringList(u.getSkills()), json.readStringList(u.getTimeSlots())));
         }
         return result;
     }
@@ -149,7 +137,7 @@ public class StudentMatchService {
                               LocalDateTime now) {
         if (seek != null) {
             MatchService.SeekInput input = new MatchService.SeekInput(seek.getTargetCourseId(),
-                    assembler.postSkills(PostType.SEEK, seek.getId()), seek.getExpectedRole(),
+                    json.readStringList(seek.getSkills()), seek.getExpectedRole(),
                     json.readStringList(seek.getTimeSlots()),
                     profile == null ? null : profile.grade(), profile == null ? null : profile.major(),
                     seek.getCreatedAt(), seek.getExpiresAt());

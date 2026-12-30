@@ -1,5 +1,7 @@
 # CampusMate 选题提案（Idea Submission）
 
+> **本文为 Part I 选题提案（历史存档）**。当前需求基线见 `docs/CampusMate_SRS.md`（v1.3），P0 设计与实现增量见 `docs/design/`，Part III 提交材料见 `docs/assignment3/`。提案中的「基础举报」与「邮箱验证」首版未实现（设计决策 D13 砍掉举报、v1.1 起登录改为微信 openid），以设计文档为准；运行方式见 `server/README.md` 与 `miniprogram/README.md`。
+
 ---
 
 ## 2 问题与动机（Problem & Motivation）

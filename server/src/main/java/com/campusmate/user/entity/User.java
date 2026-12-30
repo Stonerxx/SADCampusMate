@@ -27,6 +27,15 @@ public class User {
     private String grade;
     private String major;
 
+    /** 联系方式与逐项可见开关（V4 由 user_contact 并入；组队场景只经 ContactService 读取，SEC-3） */
+    private String phone;
+    private String qq;
+    private Boolean phoneVisible;
+    private Boolean qqVisible;
+
+    /** 个人技能标签，JSON 数组文本（V4 由 user_skill 并入，编解码走 JsonUtil） */
+    private String skills;
+
     /** 个人默认可用时间片，JSON 数组文本（03 §8.4，无求组帖时参与匹配） */
     private String timeSlots;
 
@@ -101,6 +110,46 @@ public class User {
 
     public void setMajor(String major) {
         this.major = major;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public String getQq() {
+        return qq;
+    }
+
+    public void setQq(String qq) {
+        this.qq = qq;
+    }
+
+    public Boolean getPhoneVisible() {
+        return phoneVisible;
+    }
+
+    public void setPhoneVisible(Boolean phoneVisible) {
+        this.phoneVisible = phoneVisible;
+    }
+
+    public Boolean getQqVisible() {
+        return qqVisible;
+    }
+
+    public void setQqVisible(Boolean qqVisible) {
+        this.qqVisible = qqVisible;
+    }
+
+    public String getSkills() {
+        return skills;
+    }
+
+    public void setSkills(String skills) {
+        this.skills = skills;
     }
 
     public String getTimeSlots() {

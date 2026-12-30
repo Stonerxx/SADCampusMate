@@ -15,7 +15,6 @@ import com.campusmate.post.dto.MatchDTO;
 import com.campusmate.post.dto.PublicUserDTO;
 import com.campusmate.post.entity.SeekPost;
 import com.campusmate.post.entity.TeamPost;
-import com.campusmate.post.enums.PostType;
 import com.campusmate.post.enums.SeekPostStatus;
 import com.campusmate.post.enums.TeamPostStatus;
 import com.campusmate.post.mapper.SeekPostMapper;
@@ -110,7 +109,7 @@ public class InvitationService {
                     || hasPendingInvitation(teamPostId, seek.getAuthorId())) {
                 continue;
             }
-            List<String> skills = assembler.postSkills(PostType.SEEK, seek.getId());
+            List<String> skills = json.readStringList(seek.getSkills());
             List<String> slots = json.readStringList(seek.getTimeSlots());
             MatchDTO match = seekPostService.match(post, seek, skills, slots);
             result.add(new InviteCandidateDTO(seek.getId(), seek.getTitle(),

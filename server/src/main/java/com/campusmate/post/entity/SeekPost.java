@@ -24,6 +24,10 @@ public class SeekPost {
     private String title;
     private String intro;
     private String expectedRole;
+
+    /** 技能标签，JSON 数组文本（V4 由 post_skill 并入，编解码走 JsonUtil） */
+    private String skills;
+
     private String timeSlots;
     private Boolean acceptInvitation;
     private LocalDateTime expiresAt;
@@ -83,6 +87,14 @@ public class SeekPost {
 
     public void setExpectedRole(String expectedRole) {
         this.expectedRole = expectedRole;
+    }
+
+    public String getSkills() {
+        return skills;
+    }
+
+    public void setSkills(String skills) {
+        this.skills = skills;
     }
 
     public String getTimeSlots() {

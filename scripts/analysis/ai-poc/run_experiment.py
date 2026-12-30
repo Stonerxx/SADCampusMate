@@ -42,24 +42,27 @@ CORPUS = HERE / "corpus"
 RESULTS = HERE / "results"
 
 # ===== 与 server AiService 原样同步（AiService.java / RealLlmClient.java） =====
-MATCH_REASON_SYSTEM = ("你是校园组队平台的文案助手。根据给定的匹配事实写一句推荐理由。"
-                       "要求：只使用给定的事实，不得新增任何事实；不得承诺或评价；"
-                       "输出一句话，不超过 80 个汉字；直接输出理由，不要任何前缀或解释。")
-POLISH_SYSTEM = ("你是校园组队平台的文案助手。润色用户提供的自我介绍草稿："
-                 "修正语病与标点，让表达清晰自然；保持原意，"
-                 "不得添加用户未提供的事实（如成绩、经历、联系方式）；"
-                 "直接输出润色后的文本，不要任何前缀或解释。")
+# R2 回写后（2026-12-27 落回 server）：server 现为压缩版（原 R2 候选胜出），此处 v1 与 server 同款；
+# 原长版保留为 v2 历史对照。注意：2026-12-25 的 R2 实验数据（r2-prompt-v2.csv）中 v1=长版、v2=压缩版，
+# 与当前字典命名相反——历史行以 meta.json 的 prompt_sha256 为准对回实际提示词。
+MATCH_REASON_SYSTEM = ("根据匹配事实写一句推荐理由：只准用给定事实，禁止编造、承诺或评价；"
+                       "一句话，不超过 80 个汉字；直接输出，不要前缀或解释。")
+# 2026-12-30（PR #19 评审）：补回「逐字保留联系方式占位符」约束（与 AiService 同步）
+POLISH_SYSTEM = ("润色自我介绍草稿：只修语病、错别字与标点，不改原意；"
+                 "禁止新增任何事实、经历、承诺或联系方式；逐字保留原文中所有【已隐藏联系方式N】占位符，"
+                 "编号和出现次数必须一致；直接输出结果，不要前缀或解释。")
+MATCH_REASON_SYSTEM_V1_LONG = ("你是校园组队平台的文案助手。根据给定的匹配事实写一句推荐理由。"
+                               "要求：只使用给定的事实，不得新增任何事实；不得承诺或评价；"
+                               "输出一句话，不超过 80 个汉字；直接输出理由，不要任何前缀或解释。")
+POLISH_SYSTEM_V1_LONG = ("你是校园组队平台的文案助手。润色用户提供的自我介绍草稿："
+                         "修正语病与标点，让表达清晰自然；保持原意，"
+                         "不得添加用户未提供的事实（如成绩、经历、联系方式）；"
+                         "直接输出润色后的文本，不要任何前缀或解释。")
 # --prompt-version 实际决定发往 API 的 system 提示词：
-#   v1 与 server AiService 原样同步；v2 为 R2 候选（压缩 + 显式防幻觉措辞），只存在于 runner，
-#   R2 对比后若 v2 胜出再回写 server（改 AiService.POLISH_SYSTEM / MATCH_REASON_SYSTEM 并同步此处）。
+#   v1 = 与 server AiService 原样同步（压缩版）；v2 = 原长版历史对照（R0.5 盲评若发现压缩版语义变差可回滚比对）。
 PROMPTS = {
     "v1": {"polish": POLISH_SYSTEM, "reason": MATCH_REASON_SYSTEM},
-    "v2": {
-        "polish": ("润色自我介绍草稿：只修语病、错别字与标点，不改原意；"
-                   "禁止新增任何事实、经历、承诺或联系方式；直接输出结果，不要前缀或解释。"),
-        "reason": ("根据匹配事实写一句推荐理由：只准用给定事实，禁止编造、承诺或评价；"
-                   "一句话，不超过 80 个汉字；直接输出，不要前缀或解释。"),
-    },
+    "v2": {"polish": POLISH_SYSTEM_V1_LONG, "reason": MATCH_REASON_SYSTEM_V1_LONG},
 }
 REASON_MAX_CHARS = 80
 POLISH_MAX_CHARS = 1000
@@ -210,6 +213,16 @@ def auto_check(scene, output, input_text):
     return tags
 
 
+def placeholder_check(cleaned_masked, sent_masked):
+    """与 AiService.polish 同口径（PR #19 评审补充）：输出（清理后、恢复前）的
+    【已隐藏联系方式N】占位符集合必须与发送的打码版完全一致——缺失/多出/编号变化 →
+    服务器会因「联系方式占位符不完整或已被修改」返回 503，且恢复后建议稿缺联系方式。"""
+    def phs(text):
+        return sorted(re.findall(r"【已隐藏联系方式\d+】", text or ""))
+
+    return ["占位符不完整或已修改"] if phs(cleaned_masked) != phs(sent_masked) else []
+
+
 def template_reason(user_prompt):
     """与 MockLlmClient.templateFromPrompt 同口径：降级模板句式（基线对比用）。"""
     marker = "匹配事实："
@@ -325,6 +338,9 @@ def run_sample(scene, sample, args, out_rows):
     # 截断判定：模型侧被 max_tokens 截断（finish_reason=length），或截断前的长度已超字符上限
     # （不能用 len(raw)>len(cleaned)：清理去标点也有长度差；恰等于上限不算截断）。
     truncated = "Y" if (finish_reason == "length" or len(restored) > cap) else ""
+    checks = auto_check(scene, output, original)
+    if scene == "polish":
+        checks += placeholder_check(cleaned, sent)  # 恢复前校验占位符（与服务器 503 校验同口径）
     out_rows.append(dict(
         sample_id=sample["id"], label=sample["label"], scene=scene, mode="api",
         prompt_chars=len(user),
@@ -335,7 +351,7 @@ def run_sample(scene, sample, args, out_rows):
         latency_ms=round(latency_ms, 1),
         raw_len=len(content), cleaned_len=len(output),
         truncated=truncated, finish_reason=finish_reason,
-        auto_checks=";".join(auto_check(scene, output, original)), **meta,
+        auto_checks=";".join(checks), **meta,
         output=output,
     ))
 

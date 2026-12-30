@@ -22,12 +22,9 @@ import com.campusmate.post.dto.PublicUserDTO;
 import com.campusmate.post.dto.RepublishTeamPostRequest;
 import com.campusmate.post.dto.TeamListQuery;
 import com.campusmate.post.dto.TeamPostDetailDTO;
-import com.campusmate.post.entity.PostSkill;
 import com.campusmate.post.entity.SeekPost;
 import com.campusmate.post.entity.TeamPost;
-import com.campusmate.post.enums.PostType;
 import com.campusmate.post.enums.TeamPostStatus;
-import com.campusmate.post.mapper.PostSkillMapper;
 import com.campusmate.post.mapper.SeekPostMapper;
 import com.campusmate.post.mapper.TeamPostMapper;
 import com.campusmate.recruit.ContactService;
@@ -75,7 +72,6 @@ public class TeamPostService {
 
     private final TeamPostMapper teamPostMapper;
     private final SeekPostMapper seekPostMapper;
-    private final PostSkillMapper postSkillMapper;
     private final MembershipMapper membershipMapper;
     private final ApplicationMapper applicationMapper;
     private final InvitationMapper invitationMapper;
@@ -90,7 +86,7 @@ public class TeamPostService {
     private final JsonUtil json;
 
     public TeamPostService(TeamPostMapper teamPostMapper, SeekPostMapper seekPostMapper,
-                           PostSkillMapper postSkillMapper, MembershipMapper membershipMapper,
+                           MembershipMapper membershipMapper,
                            ApplicationMapper applicationMapper, InvitationMapper invitationMapper,
                            CourseMapper courseMapper, UserMapper userMapper,
                            PostAssembler assembler, MatchService matchService,
@@ -98,7 +94,6 @@ public class TeamPostService {
                            ContactService contactService, ContentSafetyService contentSafety, JsonUtil json) {
         this.teamPostMapper = teamPostMapper;
         this.seekPostMapper = seekPostMapper;
-        this.postSkillMapper = postSkillMapper;
         this.membershipMapper = membershipMapper;
         this.applicationMapper = applicationMapper;
         this.invitationMapper = invitationMapper;
@@ -144,6 +139,8 @@ public class TeamPostService {
             throw new BizException(ErrorCode.CONFLICT, "同一课程最多同时发布 " + MAX_ACTIVE_POSTS_PER_COURSE + " 个招募帖");
         }
 
+        List<String> skills = normalizeSkills(req.skills());
+
         TeamPost post = new TeamPost();
         post.setAuthorId(userId);
         post.setCourseId(req.courseId());
@@ -152,6 +149,7 @@ public class TeamPostService {
         post.setCapacity(req.capacity());
         post.setMemberCount(1); // 含发起者（D4）
         post.setRoleRequirements(trimToNull(req.roleRequirements()));
+        post.setSkills(skills.isEmpty() ? null : json.write(skills));
         post.setTimeSlots(slots.isEmpty() ? null : json.write(slots));
         post.setLocation(trimToNull(req.location()));
         post.setDeadline(req.deadline());
@@ -159,8 +157,6 @@ public class TeamPostService {
         post.setStatus(TeamPostStatus.RECRUITING);
         post.setVersion(0);
         teamPostMapper.insert(post);
-
-        savePostSkills(post.getId(), req.skills());
 
         Membership initiator = new Membership();
         initiator.setTeamPostId(post.getId());
@@ -171,7 +167,7 @@ public class TeamPostService {
         membershipMapper.insert(initiator);
 
         log.info("发布招募帖 id={} author={} course={}", post.getId(), userId, req.courseId());
-        return toSummary(post, assembler.user(userId), assembler.postSkills(PostType.TEAM, post.getId()), slots, null);
+        return toSummary(post, assembler.user(userId), skills, slots, null);
     }
 
     // ============================== 列表 ==============================
@@ -195,16 +191,9 @@ public class TeamPostService {
             qw.in(TeamPost::getAuthorId, authorIds);
         }
 
-        // 技能标签过滤：先查 post_skill 拿帖子 id 集
+        // 技能标签过滤：skills 为 JSON 数组文本，包含匹配（与 timeSlot 筛选同口径）
         if (StringUtils.hasText(q.skill())) {
-            List<Long> postIds = postSkillMapper.selectList(new LambdaQueryWrapper<PostSkill>()
-                            .eq(PostSkill::getPostType, PostType.TEAM)
-                            .eq(PostSkill::getSkillName, q.skill().trim()))
-                    .stream().map(PostSkill::getPostId).toList();
-            if (postIds.isEmpty()) {
-                return PageResult.of(new Page<TeamPost>(q.page(), q.size()), List.of());
-            }
-            qw.in(TeamPost::getId, postIds);
+            qw.like(TeamPost::getSkills, "\"" + q.skill().trim() + "\"");
         }
 
         if (Boolean.TRUE.equals(q.hasSlots())) {
@@ -259,7 +248,7 @@ public class TeamPostService {
     public TeamPostDetailDTO detail(long id, Long viewerId, Long seekPostId) {
         TeamPost post = requirePost(id);
         PublicUserDTO author = assembler.user(post.getAuthorId());
-        List<String> skills = assembler.postSkills(PostType.TEAM, id);
+        List<String> skills = json.readStringList(post.getSkills());
         List<String> slots = json.readStringList(post.getTimeSlots());
 
         boolean isAuthor = viewerId != null && viewerId.equals(post.getAuthorId());
@@ -541,7 +530,7 @@ public class TeamPostService {
      */
     public MatchDTO viewerMatch(long viewerId, long teamPostId, Long seekPostId) {
         TeamPost post = requirePost(teamPostId);
-        List<String> skills = assembler.postSkills(PostType.TEAM, teamPostId);
+        List<String> skills = json.readStringList(post.getSkills());
         List<String> slots = json.readStringList(post.getTimeSlots());
         return matchFor(viewerId, post, skills, slots, seekPostId);
     }
@@ -728,9 +717,9 @@ public class TeamPostService {
         return studentMatchService.matchWith(ctx.profile(), seek, team, LocalDateTime.now());
     }
 
-    private void savePostSkills(long postId, List<String> skills) {
+    private List<String> normalizeSkills(List<String> skills) {
         if (skills == null) {
-            return;
+            return List.of();
         }
         LinkedHashSet<String> deduped = new LinkedHashSet<>();
         for (String skill : skills) {
@@ -738,13 +727,7 @@ public class TeamPostService {
                 deduped.add(skill.trim());
             }
         }
-        for (String skill : deduped) {
-            PostSkill ps = new PostSkill();
-            ps.setPostType(PostType.TEAM);
-            ps.setPostId(postId);
-            ps.setSkillName(skill);
-            postSkillMapper.insert(ps);
-        }
+        return List.copyOf(deduped);
     }
 
     List<String> normalizeSlots(List<String> slots) {
@@ -780,10 +763,8 @@ public class TeamPostService {
         if (posts.isEmpty()) {
             return List.of();
         }
-        List<Long> ids = posts.stream().map(TeamPost::getId).toList();
         List<Long> courseIds = posts.stream().map(TeamPost::getCourseId).distinct().toList();
         List<Long> authorIds = posts.stream().map(TeamPost::getAuthorId).distinct().toList();
-        Map<Long, List<String>> skillsMap = assembler.postSkills(PostType.TEAM, ids);
         Map<Long, PublicUserDTO> authors = assembler.users(authorIds);
         Map<Long, CourseBriefDTO> courses = assembler.courses(courseIds);
         Map<Long, Course> courseRows = courseMapper.selectBatchIds(courseIds).stream()
@@ -792,7 +773,7 @@ public class TeamPostService {
         List<PostSummaryDTO> result = new ArrayList<>();
         for (TeamPost p : posts) {
             List<String> slots = json.readStringList(p.getTimeSlots());
-            List<String> skills = skillsMap.getOrDefault(p.getId(), List.of());
+            List<String> skills = json.readStringList(p.getSkills());
             Integer matchScore = null;
             String matchSource = null;
             Integer matchMax = null;
@@ -815,15 +796,13 @@ public class TeamPostService {
         if (posts.isEmpty()) {
             return List.of();
         }
-        List<Long> ids = posts.stream().map(SeekPost::getId).toList();
-        Map<Long, List<String>> skillsMap = assembler.postSkills(PostType.SEEK, ids);
         Map<Long, PublicUserDTO> authors = assembler.users(
                 posts.stream().map(SeekPost::getAuthorId).distinct().toList());
         List<PostSummaryDTO> result = new ArrayList<>();
         for (SeekPost p : posts) {
             result.add(new PostSummaryDTO(p.getId(), "SEEK", p.getTitle(), null, p.getTargetCourseId(),
                     assembler.course(p.getTargetCourseId()), authors.get(p.getAuthorId()),
-                    skillsMap.getOrDefault(p.getId(), List.of()), json.readStringList(p.getTimeSlots()),
+                    json.readStringList(p.getSkills()), json.readStringList(p.getTimeSlots()),
                     null, 0, 0, null, p.getExpiresAt(), p.getStatus().name(),
                     match == null ? null : match.score(),
                     match == null ? null : match.source(),

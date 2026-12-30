@@ -28,6 +28,10 @@ public class TeamPost {
     private Integer capacity;
     private Integer memberCount;
     private String roleRequirements;
+
+    /** 技能标签，JSON 数组文本（V4 由 post_skill 并入，编解码走 JsonUtil） */
+    private String skills;
+
     private String timeSlots;
     private String location;
     private LocalDateTime deadline;
@@ -105,6 +109,14 @@ public class TeamPost {
 
     public void setRoleRequirements(String roleRequirements) {
         this.roleRequirements = roleRequirements;
+    }
+
+    public String getSkills() {
+        return skills;
+    }
+
+    public void setSkills(String skills) {
+        this.skills = skills;
     }
 
     public String getTimeSlots() {
