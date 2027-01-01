@@ -3,6 +3,8 @@
   <view class="panel" wx:for="{{items}}" wx:key="id" data-i="{{index}}" bindtap="open">
     <view class="between"><view><text wx:if="{{!item.isRead}}" class="dotB"></text>{{item.title}}</view><text class="small muted">{{item.date}}</text></view>
     <view class="hint">{{item.content}}</view>
+    <view wx:if="{{item.type === 'BUDDY_CONTACT' && item.payload.buddyPostId}}" class="state">查看搭子帖 ›</view>
+    <view wx:if="{{item.type === 'BUDDY_EXCHANGE' && item.payload.exchangeId}}" class="state">查看交换申请 ›</view>
     <view wx:if="{{canRemove && item.isRead}}" class="actions"><button class="secondary" catchtap="remove" data-i="{{index}}" disabled="{{busy}}">移除已读消息</button></view>
   </view>
   <view wx:if="{{!items.length || error}}" class="empty" bindtap="onShow">{{error || (busy ? '加载中…' : '暂时没有新消息')}}</view>

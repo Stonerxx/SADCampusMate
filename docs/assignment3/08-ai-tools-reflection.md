@@ -6,9 +6,9 @@
 
 | 工具 | 承担的工作 | 主要产出 |
 |---|---|---|
-| Claude Code（CLI） | 后端全部切片与补丁、P0 契约增量文档、AI POC 方案/语料/runner、实验报告、本提交材料 | `server/`（13 Controller/88 映射）、`docs/design/` 增量、`scripts/analysis/ai-poc/` |
+| Claude Code（CLI） | 课程组队后端基础切片与联调补丁、P0 契约增量文档、AI POC 方案/语料/runner、实验报告、本提交材料 | `server/`（课程组队及搭子基础接口）、`docs/design/` 增量、`scripts/analysis/ai-poc/` |
 | DeepSeek Harness（deepseek-flash 模型） | 前端 A 页面开发与接后端、PR #10 契约跟进 | 首页/详情/发布、`services/api.js` 三模式、Mock 服务 |
-| Codex | 前端 B 页面开发、两轮手测反馈修正、本地联调定位后端缺陷 | 个人中心/组队/消息/课程导入、`scripts/smoke/frontend-b.js` |
+| Codex | 课程组队前端、联调定位与修复、润色提示词、搭子前后端和回归测试 | 个人中心、组队、消息、课程导入、搭子四页、授权接口及测试脚本 |
 | 自研 runner + DeepSeek API | R0–R6 对照实验（AI 是被评测对象） | 实验数据 CSV/meta、结论回写依据 |
 
 **使用模式**：AI 负责「生成 + 首轮自检」，人负责「契约把关 + 对抗性审查 + 验证」，每轮成果进 PR review 与 ai-log（CONTRIBUTING §7）。设计基线（SRS/设计文档）全部人工冻结，AI 不参与需求决策。

@@ -76,7 +76,7 @@
 | POST | `/team-posts/{id}/invitations` | 作者 | 邀请学生 |
 | GET | `/team-posts/{id}/invitations` | 作者 | 已发邀请 |
 | GET | `/team-posts/{id}/members` | 公开 | 成员公开信息（不含联系方式） |
-| GET | `/team-posts/{id}/contacts` | 该帖 ACTIVE 成员/作者 | **唯一**返回手机号/QQ 的接口 |
+| GET | `/team-posts/{id}/contacts` | 该帖 ACTIVE 成员/作者 | 课程组队中返回队友手机号/QQ 的专用接口 |
 | POST | `/team-posts/{id}/leave` | ACTIVE 成员 | 成员退出（BR-25，释放名额；发起者退出视为 end） |
 
 > `keyword` 默认匹配标题、课程、角色要求（招募帖）或期望角色（求组帖）；**不匹配简介/自我介绍**，技能用 `skill` 参数过滤（后端实现口径）。`timeSlot`（单个时间片，如 `MON_EVENING`）在 `/team-posts` 与 `/seek-posts` 均支持。
@@ -193,7 +193,22 @@
 | `POST /buddy-posts/{id}/contact` | 登录；感兴趣者私信作者（`message` ≤200，过内容安全）：落一条 `BUDDY_CONTACT` 站内消息给作者；仅 OPEN 帖、非作者本人；不推送订阅消息 |
 | `POST /buddy-posts/{id}/close` | 仅作者；OPEN → CLOSED（幂等，已关闭直接返回详情） |
 
-轻量化取舍：不建申请/成员/审批接口与 IM 会话；感兴趣者经「私信作者」接口落站内消息（复用 `message`，不建回复链路），搭子关系线下确认；搭子帖不产生订阅事件、无过期自动流转（作者自行关闭）；`buddy_post.description` 不含联系方式（BR-19），作者公开信息沿用 `PublicUserDTO`（SEC-3）。
+**V6 可选交换**（均需登录，课程组队权限保持不变）
+
+| 请求 | 约束 |
+|---|---|
+| `POST /buddy-posts/{id}/contact` | 原留言请求可选 `channel` 为 PHONE 或 QQ。填写时本人须有该号码，事务内创建交换和一条通知。已有待处理或共享记录则返回 409。 |
+| `GET /buddy-exchanges` | 仅本人参与的交换，支持 page、size、postId、id，含对方昵称、帖子摘要、共享类型、状态，不含号码。 |
+| `POST /buddy-exchanges/{id}/accept` | 仅作者，须明确提交与申请一致的 channel 并已填写对应号码。 |
+| `POST /buddy-exchanges/{id}/reject` | 仅作者拒绝待处理申请。 |
+| `POST /buddy-exchanges/{id}/revoke` | 申请人撤回待处理申请或任一方停止共享。 |
+| `GET /buddy-exchanges/{id}/contact` | 仅已同意的双方经 ContactService 读取对方此次授权的单项，其他人 403。详情、消息、列表和持久缓存均不带号码。 |
+
+`BUDDY_EXCHANGE` 站内消息只携带业务 ID 和提示，删除不影响授权。号码更改后原授权失效。个人资料里的可见开关只用于课程队友。关帖规则见 02 §11.1。
+
+搭子帖正文、地点和留言不得包含联系方式（BR-19）。服务端在通用内容审核前独立校验常见手机号、带标识的 QQ 和微信号，兼容全角、空格与常见分隔符。命中时返回 HTTP 400 `VALIDATION_ERROR`，不写入帖子或消息。此规则在内容审核为 Mock 时同样生效。
+
+搭子关系由双方线下确认，联系方式交换不产生组队成员关系。搭子帖不产生订阅事件，无过期自动流转，由作者主动关帖。作者公开信息沿用 `PublicUserDTO`（SEC-3）。小程序在本机按环境、账号和帖子记录留言成功标记，允许再次留言，不代表作者已读或确认参加。
 
 ---
 
@@ -293,7 +308,7 @@ POST /api/v1/applications/9001/approve
 }
 ```
 
-### 3.5 联系方式（唯一出口）
+### 3.5 课程组队联系方式（搭子交换见 §2.12）
 
 ```http
 GET /api/v1/team-posts/101/contacts
@@ -394,6 +409,8 @@ GET /api/v1/team-posts/101/contacts
 
 ## 5. 联系方式可见性
 
+下表适用于课程组队。校园搭子走 §2.12 的独立双向授权，两个场景均由 `ContactService` 统一读取对方联系方式。
+
 | 阶段 | 列表/详情 | 成员列表 | `/contacts` | 消息/订阅 |
 |---|---|---|---|---|
 | 未登录 | 昵称/年级/专业/技能 | 公开信息 | 401 | — |
@@ -465,6 +482,7 @@ GET /api/v1/team-posts/101/contacts
 | `POST_EXPIRING` | 作者 | 到期前 1 天 | ✅ | `T5` |
 | `POST_EXPIRED` | 作者 | 到期任务 | ✅ | `T5` |
 | `MEMBERSHIP_ENDED` | 对方/全员 | 退出/结束组队 | ✅ | `T5` |
+| `BUDDY_EXCHANGE` | 交换另一方 | 交换申请、处理结果、主动停止 | ✅ | — |
 | `BUDDY_CONTACT` | 搭子帖作者 | 感兴趣者私信 | ✅ | —（MVP 不推送） |
 
 ### 7.2 模板映射

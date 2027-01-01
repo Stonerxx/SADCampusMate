@@ -1,0 +1,40 @@
+<view class="page board">
+  <view class="filters">
+    <view class="between">
+      <text class="title">{{mine ? '我发布的搭子帖' : '今天想找谁一起？'}}</text>
+      <view class="link" bindtap="toggleMine">{{mine ? '搭子广场' : '我发布的'}} ›</view>
+    </view>
+    <view class="row search">
+      <input class="query" placeholder="搜索搭子内容或地点" value="{{keyword}}" confirm-type="search" bindinput="input" bindconfirm="search" maxlength="60" />
+      <view wx:if="{{keyword}}" class="clear" bindtap="clearKeyword">清空</view>
+      <view class="link" bindtap="search">搜索</view>
+    </view>
+    <view class="between">
+      <view wx:for="{{categories}}" wx:key="code" class="category {{category === item.code ? 'chosen' : ''}}" data-key="category" data-value="{{item.code}}" bindtap="filter">{{item.label}}</view>
+    </view>
+  </view>
+  <view class="between switch">
+    <view class="row">
+      <view class="{{status === 'OPEN' ? 'active' : ''}}" bindtap="filter" data-key="status" data-value="OPEN">招募中</view>
+      <view class="{{status === 'CLOSED' ? 'active' : ''}}" bindtap="filter" data-key="status" data-value="CLOSED">已关闭</view>
+    </view>
+    <navigator url="/pages/buddy-create/buddy-create" class="btn btn--primary btn--small">＋ 发布搭子帖</navigator>
+  </view>
+  <navigator wx:for="{{items}}" wx:key="id" url="/pages/buddy-detail/buddy-detail?id={{item.id}}" class="card entry">
+    <view class="between">
+      <view class="row"><text class="tag">{{item.label}}</text><text class="name">{{item.nickname}}</text><text wx:if="{{item.isAuthor}}" class="mine">我</text></view>
+      <text class="small muted">{{item.date}}</text>
+    </view>
+    <view class="excerpt">{{item.description}}</view>
+    <view class="meta">{{item.when}}{{item.past ? '（时间已过）' : ''}} · {{item.capacity ? '最多 ' + item.capacity + ' 人' : '人数不限'}}</view>
+    <view class="between"><view class="meta place">{{item.place || '地点待定'}}</view><text class="link">详情 ›</text></view>
+  </navigator>
+  <view class="empty" wx:if="{{error}}" bindtap="retry">{{error}} · 点击重试</view>
+  <view class="empty" wx:elif="{{busy}}">加载中…</view>
+  <view class="more" wx:elif="{{hasNext}}" bindtap="retry">{{items.length ? '加载更多' : '这几页没有我的帖子，继续查找 ›'}}</view>
+  <view class="empty" wx:elif="{{!items.length}}">
+    <view class="empty__title">{{mine ? '暂时没有符合条件的搭子帖' : '暂时没有匹配的搭子帖'}}</view>
+    <view wx:if="{{category || keyword}}" class="link" bindtap="clear">清空筛选</view>
+    <view wx:else>换个状态看看，或发布自己的搭子帖</view>
+  </view>
+</view>

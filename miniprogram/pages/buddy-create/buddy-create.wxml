@@ -1,0 +1,35 @@
+<view class="page buddy-form">
+  <view class="card section">
+    <view class="heading">想找什么搭子？</view>
+    <view class="choices">
+      <view wx:for="{{categories}}" wx:key="code" data-code="{{item.code}}" bindtap="choose"
+        class="choice {{category === item.code ? 'selected' : ''}}">{{item.label}}</view>
+    </view>
+    <view class="between"><text class="heading">活动内容</text><text class="small muted">{{description.length}} / 500</text></view>
+    <textarea class="field" value="{{description}}" bindinput="edit" data-key="description" maxlength="500" cursor-spacing="24"
+      placeholder="例如：周五晚想找人打羽毛球，新手也欢迎，我可以带球。" />
+    <view class="note">帖子公开可见，请勿填写手机号、QQ 或微信号。</view>
+  </view>
+  <view class="card section">
+    <view class="heading">活动安排<text class="optional">选填</text></view>
+    <view class="between location"><text>见面地点</text><text class="small muted">{{place.length}} / 128</text></view>
+    <textarea class="field place" value="{{place}}" data-key="place" bindinput="edit" maxlength="128" cursor-spacing="24" placeholder="例如体育馆正门，可补充路线说明" />
+    <view class="between">
+      <text>见面时间</text>
+      <view class="link" wx:if="{{date || time}}" bindtap="clearTime">清空时间</view>
+    </view>
+    <view class="row schedule">
+      <picker mode="date" value="{{date || today}}" start="{{today}}" bindchange="edit" data-key="date">
+        <view class="field between">{{date || '选择日期'}}<text>⌄</text></view>
+      </picker>
+      <picker mode="time" value="{{time || '18:00'}}" bindchange="edit" data-key="time">
+        <view class="field between">{{time || '选择时间'}}<text>⌄</text></view>
+      </picker>
+    </view>
+    <picker mode="selector" range="{{capacities}}" value="{{capacityIndex}}" bindchange="edit" data-key="capacityIndex">
+      <view class="between limit"><text>人数上限</text><text class="link">{{capacities[capacityIndex]}} ›</text></view>
+    </picker>
+    <view class="note">人数仅作参考。收到的留言可在消息中心查看，找到搭子后请主动关帖。</view>
+  </view>
+  <button class="btn btn--primary wide" loading="{{busy}}" disabled="{{busy}}" bindtap="submit">{{published ? '已发布，查看帖子' : '发布搭子帖'}}</button>
+</view>

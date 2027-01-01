@@ -1,0 +1,13 @@
+@import "../../utils/buddy.wxss";
+.exchange .link { font-size: 26rpx; color: var(--primary-dark); font-weight: 600; }
+.opt { margin: 22rpx 0 12rpx; font-size: 28rpx; }
+.opt switch { transform: scale(.84); transform-origin: right; }
+.open { color: #078355; font-weight: 600; }
+.tag { margin: 0; font-size: 26rpx; }
+.description { white-space: pre-wrap; margin: 28rpx 0; font-size: 34rpx; font-weight: 600; line-height: 1.6; }
+.byline { font-size: 27rpx; }
+.initial { width: 74rpx; height: 74rpx; flex-shrink: 0; text-align: center; line-height: 74rpx; border-radius: 50%; background: var(--primary-soft); color: var(--primary-dark); margin-right: 16rpx; font-size: 31rpx; }
+.fact { display: flex; margin-top: 18rpx; white-space: pre-wrap; }
+.fact text { flex-shrink: 0; width: 152rpx; color: #687794; }
+.heading + .note { margin: 14rpx 0 22rpx; }
+.close { color: #bb352d; border: 2rpx solid #f5c5c0; }

@@ -35,7 +35,8 @@ Page({
     const m = this.data.items[e.currentTarget.dataset.i];
     if (!this.data.canRemove || !m || !m.isRead) return;
     return run(this, async () => {
-      if (!await confirm('移除已读消息？', '仅移除本人的这条消息副本，申请和邀请记录会保留。')) return;
+      if (!await confirm('移除已读消息？', m.type === 'BUDDY_CONTACT' ?
+        '移除后将无法再查看这条留言，原帖会保留。' : '仅移除本人的这条消息副本，申请和邀请记录会保留。')) return;
       await api.account('/messages/' + m.id, 'DELETE');
       this.setData({ items: this.data.items.filter(item => item.id !== m.id) });
       // 后续消息整体前移一位，只重取最后一个已加载页，保留前面的浏览位置。
@@ -61,7 +62,11 @@ Page({
       const modes = { APPLICATION_CREATED:'review', INVITATION_CREATED:'inbox',
         APPLICATION_APPROVED:'mine', APPLICATION_REJECTED:'mine', APPLICATION_INVALIDATED:'mine',
         INVITATION_INVALIDATED:'inbox', INVITATION_ACCEPTED:'sent', INVITATION_REJECTED:'sent' };
-      if (modes[m.type] && p.teamPostId) {
+      if (m.type === 'BUDDY_EXCHANGE' && p.exchangeId) {
+        go('buddy-exchange', '?id=' + p.exchangeId);
+      } else if (m.type === 'BUDDY_CONTACT' && p.buddyPostId) {
+        go('buddy-detail', '?id=' + p.buddyPostId);
+      } else if (modes[m.type] && p.teamPostId) {
         go('records', '?mode=' + modes[m.type] + '&team=' + p.teamPostId + '&focus=' + (p.applicationId || p.invitationId));
       } else if (p.teamPostId) detail(p.teamPostId);
       else if (p.seekPostId) detail(p.seekPostId, 'SEEK');

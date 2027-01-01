@@ -20,16 +20,16 @@
 ## 仓库与事实口径
 
 - 代码仓库（public）：https://github.com/Stonerxx/SADCampusMate
-- 后端测试（2026-12-29 实测 `cd server && mvn test`）：**92 通过 / 0 失败 / 3 跳过**（跳过 = 本机无 Docker 的 Testcontainers 迁移测试；92 = 77 + 8 搭子测试 + 8 个人资料测试 - 1）
-- 校园搭子冒烟（`bash scripts/smoke/buddy-e2e.sh`，2026-12-29 新增）：**18 项断言通过**
-- 答辩反馈整改（2026-12-29 合入）：表精简 17→13（#16）、校园搭子 MVP（#17）、文档同步（#18），见 ai-log 2026-12-29
+- 2027-01-01 `feat/campus-buddy` 本地复测，112 项后端测试通过（含 3 项 Testcontainers 迁移测试），前端冒烟 17 组、搭子接口 30 项及 MySQL 三账号交换回归通过。
+- 复测命令和前置条件见 [原型与验证](03-prototype-and-poc.md)。
+- 2026-12-30 合入 #19，含数据库精简与搭子后端。搭子四页与 V6 授权见 [PR #20](https://github.com/Stonerxx/SADCampusMate/pull/20)。
 - AI POC 四项回写（thinking/max_tokens/提示词/断言）于 2026-12-27 落回 server（12-25 实验后曾报告"已回写"，核对发现 merge 冲突取 main 侧覆盖了改动，本次真正落回，见 ai-log 2026-12-27）
-- 前端冒烟（`node scripts/smoke/frontend-b.js`）：**9 组通过**
+- 课程组队原有 12 页，本分支共 16 页，15 张业务表。
 - 前后端契约端到端冒烟（`bash scripts/smoke/pr10-e2e.sh`，2026-12-26 新增）：**37 项断言通过**
 - AI POC 实验：R0（双轮）+ R1a/R1b/R2/R3/R6 已执行（2026-12-25），原始数据 `scripts/analysis/ai-poc/results/`
 
 ## 一致性约定
 
-- 版本口径：需求基线 SRS **v1.3**（v1.4 变更记录在 `../CampusMate_SRS_v1.4_diff.md`，尚未并入 SRS 正文）；设计文档 v0 冻结 + 实现增量（03 §2.7–2.11）；数据库迁移 V1（17 表）/ V2（种子课程）/ V3（user.time_slots）。
+- 版本口径：需求基线 SRS **v1.3**（v1.4 变更记录在 `../CampusMate_SRS_v1.4_diff.md`，尚未并入 SRS 正文）；设计文档 v0 冻结 + 实现增量（03 §2.7–2.12）；数据库迁移 V1（17 表）/ V2（种子课程）/ V3（user.time_slots）/ V4（精简到 13 表）/ V5（搭子帖）/ V6（联系方式授权），共 15 张业务表。
 - 数据口径：所有接口/表/测试/成本数字以本索引所列为准，各 Artifact 不再单独声明，避免互相矛盾。
 - 日期口径：北京时间。

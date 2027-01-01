@@ -7,13 +7,14 @@ const api = require(root + '/services/api');
 const config = require(root + '/config/env');
 const auth = require(root + '/services/auth');
 const store = new Map();
-const app = { globalData: {} };
+const app = { globalData: { buddyRevision: 0 } };
 let definition, route, lastToast;
 global.getApp = () => app;
 global.Page = value => { definition = value; };
 global.wx = {
   getStorageSync: k => store.get(k), setStorageSync: (k, v) => store.set(k, v),
   removeStorageSync: k => store.delete(k), showToast: o => { lastToast = o.title; },
+  redirectTo: o => { route = o.url; },
   navigateTo: o => { route = o.url; }, showModal: o => o.success({ confirm: true }),
   showActionSheet: o => o.success({ tapIndex: 0 }),
   setTabBarBadge() {}, removeTabBarBadge() {}, stopPullDownRefresh() {}, setNavigationBarTitle() {}
@@ -156,12 +157,194 @@ async function applicationSubscription() {
   }
 }
 
+async function buddyFlow() {
+  const { hasContact } = require(root + '/utils/buddy');
+  for (const example of ['QQ号码：12345678', '微信 ID：demo_123', '加我微信，demo_123',
+    '我的Q Q：12345678', 'ＱＱ号：１２３ ４５６', '微 信 号：test_123',
+    'Ｖ Ｘ：abc-123', 'wx: school_team', '１３８－００００ ０００１', '联系 1 38·0000·0001']) {
+    assert.ok(hasContact(example));
+  }
+  assert.equal(hasContact('1 月 18 日 19:30，图书馆 3-102 室，最多 12 人，讨论微信小程序'), false);
+  assert.equal(hasContact('周末一起调试微信 WebView 页面吗？'), false);
+  const list = page('buddy');
+  list.onLoad({});
+  await list.onShow();
+  assert.ok(list.data.items.some(p => !p.isAuthor));
+  const total = list.data.items.length;
+  list.input({ detail: { value: '图书馆' } });
+  await list.search();
+  assert.equal(list.data.items.length, 1);
+  list.input({ detail: { value: '南门' } });
+  await list.onShow();
+  assert.equal(list.data.keyword, '图书馆');
+  await list.input({ detail: { value: '' } });
+  assert.equal(list.data.items.length, total);
+  await list.filter(event({ key: 'category', value: 'STUDY' }));
+  list.input({ detail: { value: '没有匹配' } });
+  await list.search();
+  assert.equal(list.data.items.length, 0);
+  await list.clearKeyword();
+  assert.equal(list.data.category, 'STUDY');
+  assert.deepEqual(list.data.items.map(p => p.id), [301]);
+  await list.clear();
+  assert.equal(list.data.items.length, total);
+  list.input({ detail: { value: '图书馆' } });
+  await list.filter(event({ key: 'category', value: 'STUDY' }));
+  assert.deepEqual(list.data.items.map(p => p.id), [301]);
+  const detail = page('buddy-detail');
+  detail.onLoad({ id: 301 });
+  await detail.onShow();
+  detail.edit({ detail: { value: 'QQ：1234567' } });
+  await detail.send();
+  assert.equal(detail.data.sent, false);
+  assert.match(lastToast, /联系方式/);
+  detail.edit({ detail: { value: '我在三楼等你' } });
+  await detail.send();
+  assert.equal(detail.data.sent, true);
+  const reopened = page('buddy-detail');
+  reopened.onLoad({ id: 301 });
+  await reopened.onShow();
+  assert.equal(reopened.data.sent, true);
+  reopened.writeAgain();
+  reopened.edit({ detail: { value: '临时改动' } });
+  reopened.cancelAgain();
+  assert.equal(reopened.data.sent, true);
+  assert.equal(reopened.data.message, '');
+  reopened.writeAgain();
+  reopened.edit({ detail: { value: '改到二楼可以吗' } });
+  await reopened.send();
+  assert.equal(reopened.data.writingAgain, false);
+  assert.equal(reopened.data.sent, true);
+  const user = auth.getUser();
+  auth.setUser({ ...user, id: user.id + 1 });
+  await reopened.onShow();
+  assert.equal(reopened.data.sent, false);
+  auth.setUser(user);
+  await reopened.onShow();
+  assert.equal(reopened.data.sent, true);
+  const other = page('buddy-detail');
+  other.onLoad({ id: 303 });
+  await other.onShow();
+  assert.equal(other.data.sent, false);
+  console.log('PASS buddy contact formats, search reset and per-user/post sent status');
+  await assert.rejects(api.account('/buddy-posts/301/close', 'POST'));
+  await assert.rejects(api.account('/buddy-posts/302/contact', 'POST', { message: '自己' }));
+  await list.toggleMine();
+  assert.ok(list.data.items.every(p => p.isAuthor));
+  console.log('PASS buddy discovery, message validation and author restrictions');
+
+  const form = page('buddy-create');
+  form.onShow();
+  form.choose(event({ code: 'RIDE' }));
+  form.setData({ description: '一起去地铁站', capacityIndex: '1', date: '2020-01-01', time: '08:30' });
+  await form.submit();
+  assert.match(lastToast, /未来/);
+  form.clearTime();
+  form.setData({ place: '联系 138 0000 0001' });
+  await form.submit();
+  assert.match(lastToast, /联系方式/);
+  form.setData({ place: '东门' });
+  await Promise.all([form.submit(), form.submit()]);
+  const id = form.data.published;
+  assert.ok(id);
+  assert.equal(route, '/pages/buddy-detail/buddy-detail?id=' + id + '&published=1');
+  const mine = page('buddy');
+  mine.onLoad({ mine: '1' });
+  await mine.onShow();
+  assert.ok(mine.data.items.some(p => p.id === id));
+  await list.onShow();
+  assert.equal(list.data.items.filter(p => p.category === 'RIDE').length, 1);
+  const own = page('buddy-detail');
+  own.onLoad({ id, published: '1' });
+  await own.onShow();
+  assert.equal(own.data.published, true);
+  assert.equal(own.data.post.capacity, 2);
+  assert.equal(own.data.post.meetTime, null);
+  await own.close();
+  assert.equal(own.data.post.status, 'CLOSED');
+  await mine.onShow();
+  assert.ok(!mine.data.items.some(p => p.id === id));
+  await list.onShow();
+  assert.ok(!list.data.items.some(p => p.id === id));
+  await list.filter(event({ key: 'status', value: 'CLOSED' }));
+  assert.ok(list.data.items.some(p => p.id === id));
+  console.log('PASS buddy create, double submit, close and status refresh');
+}
+
+async function buddyExchangeFlow() {
+  const inbox = page('buddy-exchange');
+  inbox.onLoad({ id: '501' });
+  await inbox.onShow();
+  const act = action => inbox.act(event({ i: 0, action }));
+  await assert.rejects(api.account('/buddy-exchanges/501/contact'));
+  await act('accept');
+  assert.equal(route, '/pages/profile/profile');
+  await api.account('/me/contact', 'PUT', { qq: '12345678', qqVisible: false, phoneVisible: false });
+  await act('accept');
+  assert.equal(inbox.data.items[0].status, 'ACCEPTED');
+  let copy;
+  wx.setClipboardData = ({ data }) => { copy = data; };
+  await act('contact');
+  assert.equal(copy, '10000001');
+  assert.ok(!JSON.stringify(inbox.data).includes(copy));
+  await act('revoke');
+  await assert.rejects(api.account('/buddy-exchanges/501/contact'));
+  const detail = page('buddy-detail');
+  detail.onLoad({ id: 303 });
+  await detail.onShow();
+  detail.toggleExchange({ detail: { value: true } });
+  detail.edit({ detail: { value: '我会准时到' } });
+  await detail.send();
+  assert.equal(detail.data.exchangeState, '待处理');
+  await inbox.showAll();
+  assert.equal(inbox.data.items[0].incoming, false);
+  await act('revoke');
+  assert.equal(inbox.data.items[0].status, 'REVOKED');
+  console.log('PASS buddy exchange consent, private contact, revoke and withdrawal');
+}
+
+async function buddyPaging() {
+  const original = api.account;
+  const list = page('buddy');
+  list.onLoad({ mine: '1' });
+  try {
+    let fail = true;
+    const calls = [];
+    api.account = async (_, method, q) => {
+      calls.push(q.page);
+      if (q.page === 4 && fail) throw new Error('模拟断网');
+      return { items: [{ id: q.page, isAuthor: q.page === 4 }], hasNext: q.page < 4 };
+    };
+    await list.onShow();
+    assert.deepEqual(calls, [1, 2, 3]);
+    assert.equal(list.data.hasNext, true);
+    await list.onReachBottom();
+    assert.equal(list.data.error, '模拟断网');
+    fail = false;
+    await list.retry();
+    assert.deepEqual(calls, [1, 2, 3, 4, 4]);
+    assert.deepEqual(list.data.items.map(p => p.id), [4]);
+    let resolve;
+    api.account = () => new Promise(done => { resolve = done; });
+    const previous = list.search();
+    await Promise.resolve();
+    api.account = async () => ({ items: [{ id: 6, isAuthor: true }], hasNext: false });
+    await list.filter(event({ key: 'category', value: 'SPORT' }));
+    resolve({ items: [], hasNext: false });
+    await previous;
+    assert.equal(list.data.items[0].id, 6);
+  } finally { api.account = original; }
+  console.log('PASS buddy paginated ownership, retry and out-of-order responses');
+}
+
 async function main() {
   config.mode = 'mock';
   for (const file of require(root + '/app.json').pages) {
     for (const suffix of ['js','json','wxml','wxss']) assert.ok(fs.existsSync(root + '/' + file + '.' + suffix));
   }
   await auth.ensureLogin();
+  await buddyFlow();
+  await buddyPaging();
   await messagePaging();
   console.log('PASS message pagination after deletion and failed refill');
   await outboxRetry();
@@ -339,6 +522,17 @@ async function main() {
   const messages = page('messages');
   await messages.onShow();
   assert.equal(messages.data.unread,2);
+  const buddyIndex = messages.data.items.findIndex(m => m.type === 'BUDDY_CONTACT');
+  assert.ok(buddyIndex >= 0);
+  await messages.open(event({ i: buddyIndex }));
+  assert.equal(route, '/pages/buddy-detail/buddy-detail?id=302');
+  await messages.remove(event({ i: buddyIndex }));
+  assert.equal((await api.account('/buddy-posts/302')).status, 'OPEN');
+  const exchangeIndex = messages.data.items.findIndex(m => m.type === 'BUDDY_EXCHANGE');
+  await messages.open(event({ i: exchangeIndex }));
+  assert.equal(route, '/pages/buddy-exchange/buddy-exchange?id=501');
+  await messages.remove(event({ i: exchangeIndex }));
+  await buddyExchangeFlow();
   await messages.open(event({i:0}));
   assert.match(route,/mode=review&team=901/);
   assert.equal(messages.data.unread,1);

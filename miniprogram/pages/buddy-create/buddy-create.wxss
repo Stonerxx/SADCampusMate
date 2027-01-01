@@ -1,0 +1,12 @@
+@import "../../utils/buddy.wxss";
+.choices { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 22rpx 0; }
+.choice { width: 31.6%; text-align: center; background: var(--bg); color: #52627f; padding: 16rpx; margin-bottom: 14rpx; border-radius: 18rpx; }
+.selected { background: var(--primary); color: white; font-weight: 600; }
+.optional { margin-left: 16rpx; font-size: 24rpx; color: var(--muted); font-weight: 400; }
+.location { margin-top: 24rpx; }
+textarea.place { height: 162rpx; margin-bottom: 30rpx; }
+.schedule { gap: 18rpx; }
+.schedule picker { flex: 1; }
+.schedule text { color: var(--muted); }
+.limit { padding: 18rpx 0; }
+.link { color: var(--primary-dark); font-size: 26rpx; }

@@ -64,6 +64,10 @@ mvn spring-boot:run
 | 首页 | `pages/home/home` | 双信息流（招募团队 / 找团队）、搜索、筛选、卡片 |
 | 详情 | `pages/post-detail/post-detail` | 帖子详情、匹配分析、联系方式状态/查看、申请加入弹层；支持订阅消息跳转的 `teamPostId`/`seekPostId` 参数 |
 | 发布 | `pages/post-create/post-create` | 招募帖 / 求组帖表单、技能标签、时间片、有效期 |
+| 校园搭子 | `pages/buddy/buddy` | 首页进入广场，按分类、状态、内容或地点查找。我的 → 我的搭子帖可查看自己发布的帖子 |
+| 发布搭子帖 | `pages/buddy-create/buddy-create` | 选择活动分类，填写内容，可选见面时间、地点与人数上限 |
+| 搭子联系方式 | `pages/buddy-exchange/buddy-exchange` | 从消息、搭子详情或我的进入，处理申请或停止共享 |
+| 搭子详情 | `pages/buddy-detail/buddy-detail` | 他人给开放帖留言，作者确认关帖，支持从消息中心返回原帖 |
 | 消息 | `pages/messages/messages` | 未读计数、全部已读、消息跳转 |
 | 我的 | `pages/me/me` | 资料卡、我的组队入口、课程管理员入口 |
 | 资料与隐私 | `pages/profile/profile` | 年级选择、技能标签、联系方式及可见性 |
@@ -97,8 +101,18 @@ mvn spring-boot:run
 - 招募帖匹配统一口径：优先本人同课程有效求组帖（`seekPostId` 或自动取最近一条），没有时用个人资料（含 `/me` 的默认时段 `timeSlots`）；`match.source`（`SEEK_POST`/`PROFILE`）与 `match.maxScore`（100/35/50）标明来源与上限，首页列表与详情均展示。
 - 订阅消息跳转路径是 `pages/post-detail/post-detail?teamPostId=…` 或 `?seekPostId=…`，详情页已兼容。
 - 微信订阅授权在对应操作里按需触发：申请加入→审核结果（T2），发布招募帖→新申请（T1），发布求组帖→收到邀请（T3），发送邀请→邀请结果（T4）；消息页只展示站内消息。
-- 联系方式只在 `GET /team-posts/{id}/contacts` 返回；详情页仅在 `contactStatus=AVAILABLE` 时显示“查看”。
+- 课程队友联系方式只在 `GET /team-posts/{id}/contacts` 返回；详情页仅在 `contactStatus=AVAILABLE` 时显示“查看”。
 - 前端 B 的个人中心、组队、消息和课程导入共用 `api.account` 等封装；申请审核列表后端已返回申请人技能与 `match`（UC-10 匹配度，与首页/详情同口径）。
+
+### 校园搭子联调
+
+- 通过 `api.account` 调用 `/buddy-posts` 的列表、创建、详情、留言与关闭接口。留言仅写入作者的站内消息，不发送微信提醒，不自动建立成员关系。接口不提供回复或重新开放。
+- Mock 模式从首页进入广场，搜索“图书馆”可给他人留言。“我的搭子帖”有开放和已关闭示例。消息中心预置了一条已读搭子留言，点开可回到自己的运动帖。
+- Local 模式使用已迁移到 V6 的后端。用两个开发身份分别发布和留言，再切回作者，验证未读数、跳转和关帖。切换身份时需清理原登录态再登录。
+- 搭子留言默认不申请交换。打开“同时申请交换联系方式”，选择手机号或 QQ 并确认，作者同意后才能互看所选类型。双方均可停止共享，关帖只终止待处理申请。改号或删除号码使对应授权失效。课程队友开关独立。
+- Mock 演示收件流程可在“资料与隐私”填写虚构 QQ 并保存，点消息中心预置的林一交换申请。发件流程可用自习帖申请后撤回。重新编译会重置模拟数据。真实授权与第三人权限测试见 `scripts/smoke/buddy-exchange.py`。
+- 接口暂不提供按作者查询。“我的搭子帖”按页筛选 `isAuthor`。连续三页没有本人的记录且仍有后续页时，显示继续查找入口。发布后可从详情直接查看我发布的帖子，原广场保留筛选。
+- 正文、地点和留言由前后端分别检查常见联系方式。成功留言后仅在本机按环境、账号和帖子缓存已发送标记，可主动再次留言。清除缓存或更换设备后不会保留提示。
 
 ## 5. 已知限制
 
@@ -119,11 +133,13 @@ miniprogram/
 ├─ services/
 │  ├─ api.js              # 登录、课程、帖子、申请
 │  ├─ auth.js             # 登录态
+│  ├─ buddy-mock.js       # 校园搭子演示数据
 │  ├─ account-mock.js     # 个人中心和组队业务模拟数据
 │  └─ mock.js             # 演示数据 + mock 匹配
 ├─ utils/format.js        # 时间/状态/标签格式化
 └─ pages/
    ├─ home/
+   ├─ buddy/、buddy-create/、buddy-detail/、buddy-exchange/
    ├─ post-detail/
    ├─ post-create/
    ├─ messages/

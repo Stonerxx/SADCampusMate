@@ -40,11 +40,12 @@ curl http://localhost:8080/api/v1/me -H "Authorization: Bearer <accessToken>"
 ## 测试与冒烟
 
 ```bash
-mvn test                     # 单元测试（92 个；Testcontainers 迁移测试需 Docker，无 Docker 自动跳过）
+mvn test                     # 后端测试（Testcontainers 迁移测试需 Docker，无 Docker 自动跳过）
 bash ../scripts/smoke/ai/ai-smoke.sh              # AI 切片（润色/推荐理由/配额/缓存）
 bash ../scripts/smoke/notify/notify-smoke.sh      # 订阅消息（授权/推送/扣减/SKIPPED）
 bash ../scripts/smoke/pr10-e2e.sh                 # 前后端契约端到端（匹配字段/timeSlot/消息移除，37 项断言）
-bash ../scripts/smoke/buddy-e2e.sh                # 校园搭子 MVP（发布/列表/详情/关闭权限，18 项断言）
+bash ../scripts/smoke/buddy-e2e.sh                # 校园搭子（发布、留言、隐私、关帖）
+python3 ../scripts/smoke/buddy-exchange.py       # 三账号验证双向授权及撤销
 ```
 
 其余请求样例（登录/发帖/申请/邀请/联系方式/消息）见 `../scripts/smoke/`。
@@ -76,7 +77,7 @@ com.campusmate
 ├── user       个人资料/技能/联系方式
 ├── course     课程目录 + 管理员 CSV 导入
 ├── post       招募帖/求组帖、状态机、规则匹配
-├── buddy      校园搭子（V5 MVP：单表发布/列表/关闭，联系复用消息中心）
+├── buddy      校园搭子（V6：搭子帖、可选交换，通知复用消息中心）
 ├── recruit    申请/邀请、名额事务、联系方式出口
 ├── message    站内消息（兜底通道，BR-18）
 ├── notify     订阅消息授权计数 + T1–T5 推送（afterCommit 不阻塞业务事务）
@@ -93,16 +94,17 @@ V2__seed_courses.sql       演示课程
 V3__user_time_slots.sql    个人默认时段
 V4__lightweight_schema.sql 轻量化整改（答辩反馈）：user_contact→user 列、user_skill→user.skills、
                            post_skill→team_post/seek_post.skills、删 audit_log（17→13 表，数据自动搬迁）
-V5__buddy_post.sql         校园搭子（单表）
+V5__buddy_post.sql         校园搭子（初版）
+V6__buddy_contact_exchange.sql  搭子联系方式交换
 ```
 
-最终 14 张表：user、user_session、course、course_import、team_post、seek_post、application、invitation、membership、message、user_subscription、ai_cache、ai_usage、buddy_post。
+最终 15 张表：user、user_session、course、course_import、team_post、seek_post、application、invitation、membership、message、user_subscription、ai_cache、ai_usage、buddy_post、buddy_contact_exchange。
 
 ## 实现覆盖与未覆盖（Assignment 3 Artifact 3）
 
-**已覆盖**：登录/个人资料/课程目录、招募/求组帖全状态机、申请/邀请名额事务、联系方式分级可见、站内消息、订阅消息（T1–T5，mock 与真实客户端）、AI 润色与推荐理由（配额/缓存/降级）、内部定时任务、管理员 CSV 导入（幂等/逐行容错）、接口限流（429+Retry-After）、内容安全（msgSecCheck + fail-open）、**校园搭子 MVP（发布/广场/详情/关闭，联系复用消息中心）**。
+**已覆盖**：登录/个人资料/课程目录、招募/求组帖全状态机、申请/邀请名额事务、联系方式分级可见、站内消息、订阅消息（T1–T5，mock 与真实客户端）、AI 润色与推荐理由（配额/缓存/降级）、内部定时任务、管理员 CSV 导入（幂等/逐行容错）、接口限流（429+Retry-After）、内容安全（msgSecCheck + fail-open）、**校园搭子（发布/广场/详情/关闭、留言及联系方式交换）**。
 
-**未覆盖（刻意留出）**：举报（D13 首版砍掉）、申请/邀请撤回（P1）、审计日志（表已随 V4 删除）、真实微信模板字段名（以公众平台实际模板为准，联调时调整）、实时聊天、搭子前端页面（后续切片）。
+**未覆盖（刻意留出）**：举报（D13 首版砍掉）、申请/邀请撤回（P1）、审计日志（表已随 V4 删除）、真实微信模板字段名（以公众平台实际模板为准，联调时调整）、实时聊天。
 
 ## 部署（云托管）
 

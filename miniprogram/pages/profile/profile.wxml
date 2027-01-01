@@ -26,7 +26,7 @@
       <button class="large solid" disabled="{{busy}}" bindtap="save">保存资料</button>
     </view>
     <view class="panel">
-      <view class="head">联系方式</view><view class="hint">仅确认组队后向队友展示勾选的号码。</view>
+      <view class="head">联系方式</view><view class="hint">下方开关只控制课程队友可见范围。搭子交换需另行确认，修改或删除号码会停止该号码的搭子共享。</view>
       <view class="between">向队友公开手机号<switch checked="{{phoneVisible}}" data-key="phoneVisible" bindchange="edit"/></view>
       <input value="{{phone}}" type="number" maxlength="11" placeholder="手机号（选填）" data-key="phone" bindinput="edit"/>
       <view class="between">向队友公开 QQ<switch checked="{{qqVisible}}" data-key="qqVisible" bindchange="edit"/></view>

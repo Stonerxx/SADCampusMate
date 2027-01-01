@@ -5,6 +5,7 @@ App({
   globalData: {
     user: null,
     feedDirty: false,
+    buddyRevision: 0,
     resetFeedFilters: false,
     config
   },

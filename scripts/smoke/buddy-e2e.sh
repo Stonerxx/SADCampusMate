@@ -106,6 +106,19 @@ curl -s -X POST "$BASE/buddy-posts" -H "Authorization: Bearer $TA" \
   -H "Content-Type: application/json" --data-binary @"$TMP/badcat.json" > "$TMP/badcat-resp.json"
 eq "非法分类被拒 code=VALIDATION_ERROR" "$(py get "$TMP/badcat-resp.json" code)" "VALIDATION_ERROR"
 
+# ---- 直接请求服务端，确认内容审核为 mock 时仍会拦截联系方式 ----
+reject_contact() {
+    printf '%s' "$2" > "$TMP/privacy.json"
+    local status
+    status=$(curl -s -X POST "$BASE/buddy-posts$1" -H "Authorization: Bearer $TB" \
+      -H "Content-Type: application/json" --data-binary @"$TMP/privacy.json" \
+      -o "$TMP/privacy-resp.json" -w '%{http_code}')
+    eq "$3拦截联系方式" "$status/$(py get "$TMP/privacy-resp.json" code)" "400/VALIDATION_ERROR"
+}
+reject_contact "" '{"category":"SPORT","description":"打球，我的Q Q：12345678"}' "正文"
+reject_contact "" '{"category":"SPORT","description":"打球","place":"东门 １３８－００００ ０００１"}' "地点"
+reject_contact "/$BP/contact" '{"message":"微 信 号：test_123"}' "留言"
+
 # ---- 匿名浏览（03 §2.12：搭子广场/详情匿名可看，PR #19 评审） ----
 curl -s "$BASE/buddy-posts" > "$TMP/anon-list.json"
 eq "匿名列表 code=OK" "$(py get "$TMP/anon-list.json" code)" "OK"

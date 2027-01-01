@@ -41,6 +41,7 @@ erDiagram
 | `course_import` | CSV 导入记录/幂等 | `file_hash` 唯一（BR-22） |
 | `team_post` | 团队招募帖（含技能标签 JSON 列） | 作者、课程、名额、状态、版本号 |
 | `seek_post` | 个人求组帖（含技能标签 JSON 列） | 作者、目标课程、状态、版本号 |
+| `buddy_contact_exchange` | 搭子交换授权（V6） | 帖子、申请人、共享类型、双方授权状态 |
 | `buddy_post` | 校园搭子帖（V5 新增，MVP） | 作者、分类、状态 OPEN/CLOSED |
 | `application` | 申请 | 同一人同一帖最多 1 条 PENDING（BR-12） |
 | `invitation` | 邀请 | 同一人同一帖最多 1 条 PENDING |
@@ -277,7 +278,11 @@ UNIQUE KEY uk_member_active (team_post_id, user_id, active_flag)
 
 索引：`idx_buddy_status_created(status, created_at)`、`idx_buddy_author(author_id, status)`。
 
-**轻量化取舍（答辩反馈整改）**：只新增 1 张表；不建申请/成员/审批表，感兴趣的同学经「私信作者」接口（`POST /buddy-posts/{id}/contact`）向作者落一条 `BUDDY_CONTACT` 站内消息（复用 `message`，不建回复链路），搭子关系线下确认；不关联课程、不建技能标签；不做过期自动流转（搭子时间性强，作者自行关闭）。
+**V5 初版取舍**：只新增 1 张表；不建申请/成员/审批表，感兴趣的同学经「私信作者」接口（`POST /buddy-posts/{id}/contact`）向作者落一条 `BUDDY_CONTACT` 站内消息（复用 `message`，不建回复链路），搭子关系线下确认；不关联课程、不建技能标签；不做过期自动流转（搭子时间性强，作者自行关闭）。
+
+### 3.13 `buddy_contact_exchange`（V6）
+
+V6 共 15 张表。申请人和帖子作者就单个帖子双向授权，授权独立于可删除的站内消息。只增加这一张关系表，不引入聊天、成员或名额审批表。表中保存 id、post_id、requester_id、channel（PHONE 或 QQ）、status、创建和更新时间。作者由原帖确定，号码仅保存在用户表。每帖每申请人最多存在一条待处理或已同意记录。停止后重新申请会产生新 id，旧消息不能操作新授权。
 
 ---
 
@@ -383,6 +388,7 @@ V2__seed_courses.sql       # 可选：演示课程（非管理员导入）
 V3__user_time_slots.sql    # user.time_slots（个人默认时段）
 V4__lightweight_schema.sql # 轻量化整改：并入 user_contact/user_skill/post_skill，删 audit_log（17→13 表）
 V5__buddy_post.sql         # 校园搭子 MVP
+V6__buddy_contact_exchange.sql # 搭子联系方式授权
 ```
 
 禁止 `flyway repair` 后手改线上表；所有结构变更走新迁移。
