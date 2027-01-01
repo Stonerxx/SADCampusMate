@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Flyway 迁移在真实 MySQL 8 上的验证：
- * - 最终表集合 14 张（V1 建 17 张，V4 轻量化并入/删除 4 张，V5 新增 buddy_post）；
+ * - 最终表集合 15 张（V1 建 17 张，V4 轻量化并入/删除 4 张，V5/V6 新增搭子帖与交换记录）；
  * - 生成列 pending_flag + 唯一索引实现 BR-12（同一人同一帖最多 1 条 PENDING）。
  * 本机没装 Docker 时自动跳过（CONTRIBUTING §6.1 用 Testcontainers；CI 有 Docker）。
  */
@@ -48,9 +48,9 @@ class FlywayMigrationTest {
                 WHERE table_schema = DATABASE() AND table_name IN (
                   'user','user_session','course','course_import','team_post','seek_post',
                   'application','invitation','membership','message','user_subscription',
-                  'ai_cache','ai_usage','buddy_post')
+                  'ai_cache','ai_usage','buddy_post','buddy_contact_exchange')
                 """, Integer.class);
-        assertEquals(14, count);
+        assertEquals(15, count);
         // 轻量化后已并入/删除的表不存在（V4）
         Integer removed = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM information_schema.tables
@@ -82,12 +82,13 @@ class FlywayMigrationTest {
                 VALUES (1, 'o1', 'tester', 'STUDENT', 'ACTIVE')
                 """);
         jdbc.update("""
-                INSERT INTO course (id, code, name, academic_year, term)
-                VALUES (1, 'CS101', '数据库', '2026-2027', '1')
+                INSERT INTO course (code, name, academic_year, term)
+                VALUES ('CS101', '数据库', '2026-2027', '1')
                 """);
         jdbc.update("""
                 INSERT INTO team_post (id, author_id, course_id, title, description, capacity, deadline, expires_at, status)
-                VALUES (1, 1, 1, 't', 'd', 4, NOW(3), NOW(3), 'RECRUITING')
+                SELECT 1, 1, id, 't', 'd', 4, NOW(3), NOW(3), 'RECRUITING'
+                FROM course WHERE code = 'CS101' AND academic_year = '2026-2027' AND term = '1'
                 """);
 
         // 第 1 条 PENDING 成功

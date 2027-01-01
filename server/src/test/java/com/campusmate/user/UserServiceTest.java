@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.MybatisMapperBuilderAssistant;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.campusmate.buddy.mapper.BuddyExchangeMapper;
 import com.campusmate.common.error.BizException;
 import com.campusmate.common.error.ErrorCode;
 import com.campusmate.common.security.ContentSafetyService;
@@ -47,6 +48,8 @@ class UserServiceTest {
 
     private final JsonUtil json = new JsonUtil(new ObjectMapper());
 
+    @Mock
+    private BuddyExchangeMapper exchanges;
     private UserService service;
 
     @BeforeEach
@@ -54,7 +57,7 @@ class UserServiceTest {
         // 预热 lambda 列缓存：updateContact 用 LambdaUpdateWrapper 显式 set（含 null），
         // 纯 Mockito 测试没有 Mapper 注册流程，需要手动初始化 User 的表元数据。
         TableInfoHelper.initTableInfo(new MybatisMapperBuilderAssistant(new MybatisConfiguration(), ""), User.class);
-        service = new UserService(userMapper, contentSafety, json);
+        service = new UserService(userMapper, contentSafety, json, exchanges);
     }
 
     private User user() {
@@ -130,8 +133,8 @@ class UserServiceTest {
         withContact.setQq("12345678");
         withContact.setPhoneVisible(true);
         withContact.setQqVisible(false);
-        // 第一次 selectById 用于 getRequired 校验，第二次（getContact）返回已落库值
-        when(userMapper.selectById(2L)).thenReturn(u, withContact);
+        when(userMapper.lockContact(2L)).thenReturn(u);
+        when(userMapper.selectById(2L)).thenReturn(withContact);
         service.updateContact(2L, new ContactRequest("13800000000", "12345678", true, false));
         verify(userMapper).update(isNull(), any(LambdaUpdateWrapper.class));
         assertEquals("13800000000", service.getContact(2L).phone());
@@ -143,10 +146,13 @@ class UserServiceTest {
         User u = user();
         u.setPhone("13800000000");
         u.setQq("12345678");
-        when(userMapper.selectById(2L)).thenReturn(u);
+        when(userMapper.lockContact(2L)).thenReturn(u);
+        when(userMapper.selectById(2L)).thenReturn(user());
         ArgumentCaptor<LambdaUpdateWrapper<User>> captor = ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
         service.updateContact(2L, new ContactRequest(null, null, false, false));
         verify(userMapper).update(isNull(), captor.capture());
+        verify(exchanges).revokeChanged(2L, "PHONE");
+        verify(exchanges).revokeChanged(2L, "QQ");
         // updateById 会忽略 null 字段，清空必须靠 update wrapper 显式 set null（PR #19 评审）
         String sqlSet = captor.getValue().getSqlSet();
         assertTrue(sqlSet.contains("phone"), "SET 子句应包含 phone 列: " + sqlSet);
@@ -159,7 +165,7 @@ class UserServiceTest {
     @Test
     void contactVisibleWithoutValueRejected() {
         User u = user();
-        when(userMapper.selectById(2L)).thenReturn(u);
+        when(userMapper.lockContact(2L)).thenReturn(u);
         BizException ex = assertThrows(BizException.class,
                 () -> service.updateContact(2L, new ContactRequest(null, null, true, false)));
         assertEquals(ErrorCode.VALIDATION_ERROR, ex.getCode());

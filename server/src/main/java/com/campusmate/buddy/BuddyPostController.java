@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 校园搭子（MVP，GitHub #17，03-api-permissions-events.md §2.12）。
- * 不建申请/成员接口：感兴趣者经「私信作者」接口落站内消息（BUDDY_CONTACT），
+ * 留言可附带交换授权请求，
  * 后续联系复用消息中心（轻量化取舍）。
  */
 @RestController
@@ -59,7 +59,7 @@ public class BuddyPostController {
 
     @PostMapping("/{id}/contact")
     public ApiResponse<Void> contact(@PathVariable long id, @Valid @RequestBody BuddyContactRequest req) {
-        buddyPostService.contact(SecurityUtil.currentUserId(), id, req.message().trim());
+        buddyPostService.contact(SecurityUtil.currentUserId(), id, req.message().trim(), req.channel());
         return ApiResponse.ok();
     }
 }

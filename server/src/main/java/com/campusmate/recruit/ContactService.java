@@ -1,6 +1,7 @@
 package com.campusmate.recruit;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.campusmate.buddy.mapper.BuddyExchangeMapper;
 import com.campusmate.common.error.BizException;
 import com.campusmate.common.error.ErrorCode;
 import com.campusmate.recruit.dto.ContactMemberDTO;
@@ -11,6 +12,7 @@ import com.campusmate.recruit.mapper.MembershipMapper;
 import com.campusmate.user.entity.User;
 import com.campusmate.user.mapper.UserMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +22,7 @@ import java.util.stream.Collectors;
 
 /**
  * 团队联系方式（SEC-3）：user 表联系方式列唯一的服务端读取方（V4 起 user_contact 已并入 user）。
- * - 只有「同一帖 ACTIVE 成员」能拿到联系方式，且按对方的逐项可见开关返回；
+ * - 课程场景只有「同一帖 ACTIVE 成员」能拿到联系方式，且按对方的逐项可见开关返回；
  * - 其他 Service/Controller 不允许直接读 user.phone/qq（01-domain-model.md §3.2）；
  * - 关系结束后本服务查不到 ACTIVE membership，自然返回 403（03 §5）。
  */
@@ -29,8 +31,10 @@ public class ContactService {
 
     private final MembershipMapper membershipMapper;
     private final UserMapper userMapper;
+    private final BuddyExchangeMapper exchanges;
 
-    public ContactService(MembershipMapper membershipMapper, UserMapper userMapper) {
+    public ContactService(MembershipMapper membershipMapper, UserMapper userMapper, BuddyExchangeMapper exchanges) {
+        this.exchanges = exchanges;
         this.membershipMapper = membershipMapper;
         this.userMapper = userMapper;
     }
@@ -60,6 +64,32 @@ public class ContactService {
                 Boolean.TRUE.equals(u.getPhoneVisible()) && u.getPhone() != null
                         || Boolean.TRUE.equals(u.getQqVisible()) && u.getQq() != null);
         return anyVisible ? "AVAILABLE" : "NOT_SHARED";
+    }
+
+    /** 课程开关只用于队友。搭子另行逐次授权，修改号码与发起/同意交换共用行锁。 */
+    public void requireBuddyChannel(long userId, String channel) {
+        User user = userMapper.lockContact(userId);
+        if (!"PHONE".equals(channel) && !"QQ".equals(channel)) {
+            throw new BizException(ErrorCode.VALIDATION_ERROR, "请选择手机号或 QQ");
+        }
+        if (user == null || ("PHONE".equals(channel) ? user.getPhone() : user.getQq()) == null) {
+            throw new BizException(ErrorCode.VALIDATION_ERROR, "请先在资料与隐私中填写对应号码");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public ContactMemberDTO buddyContact(long exchangeId, long viewer) {
+        var row = exchanges.find(exchangeId);
+        if (row == null || !"ACCEPTED".equals(row.status())
+                || (viewer != row.authorId() && viewer != row.requesterId())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "双方同意后才能查看联系方式");
+        }
+        long peer = viewer == row.authorId() ? row.requesterId() : row.authorId();
+        User user = userMapper.selectById(peer);
+        if (user == null) throw new BizException(ErrorCode.NOT_FOUND);
+        return new ContactMemberDTO(peer, user.getNickname(), "BUDDY",
+                "PHONE".equals(row.channel()) ? user.getPhone() : null,
+                "QQ".equals(row.channel()) ? user.getQq() : null);
     }
 
     private List<Membership> requireActiveMembership(long teamPostId, long viewerId) {

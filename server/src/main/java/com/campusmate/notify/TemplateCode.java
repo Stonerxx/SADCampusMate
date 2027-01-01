@@ -25,7 +25,7 @@ public enum TemplateCode {
             case INVITATION_ACCEPTED, INVITATION_REJECTED -> T4;
             case APPLICATION_INVALIDATED, INVITATION_INVALIDATED,
                     POST_EXPIRING, POST_EXPIRED, MEMBERSHIP_ENDED -> T5;
-            case BUDDY_CONTACT, SYSTEM -> null;
+            case BUDDY_CONTACT, BUDDY_EXCHANGE, SYSTEM -> null;
         };
     }
 

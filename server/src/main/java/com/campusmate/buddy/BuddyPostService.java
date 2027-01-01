@@ -31,7 +31,7 @@ import java.util.Map;
 /**
  * 校园搭子（MVP，GitHub #17）。
  * 轻量化设计：
- * - 只维护 buddy_post 单表；不建申请/成员/审批表；
+ * - 搭子交换独立授权，不建立课程成员关系；
  * - 感兴趣的同学通过「私信作者」接口落一条站内消息（复用 message，BUDDY_CONTACT），
  *   搭子关系线下确认（不建 IM 会话/回复，MVP 取舍）；
  * - 状态机只有 OPEN/CLOSED（作者关闭），不做过期自动流转（02-state-machines.md §6）；
@@ -46,19 +46,24 @@ public class BuddyPostService {
     private final PostAssembler assembler;
     private final ContentSafetyService contentSafety;
     private final MessageService messageService;
+    private final BuddyExchangeService exchanges;
 
     public BuddyPostService(BuddyPostMapper buddyPostMapper, PostAssembler assembler,
-                            ContentSafetyService contentSafety, MessageService messageService) {
+                            ContentSafetyService contentSafety, MessageService messageService,
+                            BuddyExchangeService exchanges) {
         this.buddyPostMapper = buddyPostMapper;
         this.assembler = assembler;
         this.contentSafety = contentSafety;
         this.messageService = messageService;
+        this.exchanges = exchanges;
     }
 
     // ============================== 发布 ==============================
 
     @Transactional
     public BuddyPostDTO create(long userId, CreateBuddyPostRequest req) {
+        BuddyContactGuard.check(req.description(), "活动内容");
+        BuddyContactGuard.check(req.place(), "地点");
         contentSafety.check(req.description(), "description");
         contentSafety.check(req.place(), "place");
         if (req.meetTime() != null && !req.meetTime().isAfter(LocalDateTime.now())) {
@@ -131,6 +136,7 @@ public class BuddyPostService {
         if (post.getStatus() == BuddyPostStatus.OPEN) {
             post.setStatus(BuddyPostStatus.CLOSED);
             buddyPostMapper.updateById(post);
+            exchanges.closePending(id);
         }
         return toDTO(post, assembler.user(post.getAuthorId()), true);
     }
@@ -142,7 +148,7 @@ public class BuddyPostService {
      * 仅 OPEN 帖、仅非作者本人；内容过内容安全（BR-19：标题由系统生成，内容为用户自述）。
      */
     @Transactional
-    public void contact(long senderId, long id, String message) {
+    public void contact(long senderId, long id, String message, String channel) {
         BuddyPost post = requirePost(id);
         if (post.getAuthorId().equals(senderId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "不能私信自己发布的搭子帖");
@@ -150,11 +156,19 @@ public class BuddyPostService {
         if (post.getStatus() != BuddyPostStatus.OPEN) {
             throw new BizException(ErrorCode.INVALID_STATE_TRANSITION, "搭子帖已关闭，无法私信作者");
         }
+        BuddyContactGuard.check(message, "留言");
         contentSafety.check(message, "message");
         PublicUserDTO sender = assembler.user(senderId);
-        messageService.create(post.getAuthorId(), MessageType.BUDDY_CONTACT,
-                "【" + sender.nickname() + "】对你的搭子帖感兴趣", message,
-                Map.of("buddyPostId", id, "senderUserId", senderId));
+        if (channel == null) {
+            messageService.create(post.getAuthorId(), MessageType.BUDDY_CONTACT,
+                    "【" + sender.nickname() + "】对你的搭子帖感兴趣", message,
+                    Map.of("buddyPostId", id, "senderUserId", senderId));
+        } else {
+            long exchangeId = exchanges.request(id, senderId, channel);
+            messageService.create(post.getAuthorId(), MessageType.BUDDY_EXCHANGE,
+                    "【" + sender.nickname() + "】申请交换联系方式", message,
+                    Map.of("buddyPostId", id, "exchangeId", exchangeId));
+        }
         log.info("私信搭子作者 buddyPost={} sender={} author={}", id, senderId, post.getAuthorId());
     }
 

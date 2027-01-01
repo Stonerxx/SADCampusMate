@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 
 /**
  * 校园搭子帖（MVP，GitHub #17，01-domain-model.md §3.12）。
- * 轻量化：单表；感兴趣者经 message 联系作者，不建申请/成员表。
+ * 搭子交换单独授权，不建立课程成员关系。
  */
 @TableName("buddy_post")
 public class BuddyPost {

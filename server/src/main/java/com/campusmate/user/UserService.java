@@ -3,6 +3,7 @@ package com.campusmate.user;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.campusmate.common.error.BizException;
+import com.campusmate.buddy.mapper.BuddyExchangeMapper;
 import com.campusmate.common.error.ErrorCode;
 import com.campusmate.common.security.ContentSafetyService;
 import com.campusmate.common.util.JsonUtil;
@@ -26,6 +27,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 个人资料、技能、联系方式（UC-20 / UC-04）。
@@ -40,8 +42,11 @@ public class UserService {
     private final UserMapper userMapper;
     private final ContentSafetyService contentSafety;
     private final JsonUtil json;
+    private final BuddyExchangeMapper exchanges;
 
-    public UserService(UserMapper userMapper, ContentSafetyService contentSafety, JsonUtil json) {
+    public UserService(UserMapper userMapper, ContentSafetyService contentSafety, JsonUtil json,
+                       BuddyExchangeMapper exchanges) {
+        this.exchanges = exchanges;
         this.userMapper = userMapper;
         this.contentSafety = contentSafety;
         this.json = json;
@@ -111,7 +116,8 @@ public class UserService {
 
     @Transactional
     public MyContactDTO updateContact(long userId, ContactRequest req) {
-        getRequired(userId);
+        User previous = userMapper.lockContact(userId);
+        if (previous == null) throw new BizException(ErrorCode.NOT_FOUND);
         String phone = trimToNull(req.phone());
         String qq = trimToNull(req.qq());
         if (Boolean.TRUE.equals(req.phoneVisible()) && phone == null) {
@@ -128,6 +134,8 @@ public class UserService {
                 .set(User::getQq, qq)
                 .set(User::getPhoneVisible, req.phoneVisible())
                 .set(User::getQqVisible, req.qqVisible()));
+        if (!Objects.equals(previous.getPhone(), phone)) exchanges.revokeChanged(userId, "PHONE");
+        if (!Objects.equals(previous.getQq(), qq)) exchanges.revokeChanged(userId, "QQ");
         return getContact(userId);
     }
 

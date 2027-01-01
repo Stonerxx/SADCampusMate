@@ -17,6 +17,8 @@ import com.campusmate.post.dto.PublicUserDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -36,6 +38,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -53,6 +56,8 @@ class BuddyPostServiceTest {
     @Mock
     private MessageService messageService;
 
+    @Mock
+    private BuddyExchangeService exchanges;
     private BuddyPostService service;
 
     private static final PublicUserDTO AUTHOR =
@@ -62,7 +67,7 @@ class BuddyPostServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new BuddyPostService(buddyPostMapper, assembler, contentSafety, messageService);
+        service = new BuddyPostService(buddyPostMapper, assembler, contentSafety, messageService, exchanges);
     }
 
     private BuddyPost post(long id, long authorId, BuddyPostStatus status) {
@@ -91,6 +96,31 @@ class BuddyPostServiceTest {
         assertEquals(BuddyPostStatus.OPEN, captor.getValue().getStatus());
         assertEquals(BuddyCategory.STUDY, captor.getValue().getCategory());
         assertEquals(2L, captor.getValue().getAuthorId());
+    }
+
+    @Test
+    void ordinaryMeetingDetailsPassContactCheck() {
+        BuddyContactGuard.check("1 月 18 日 19:30，图书馆 3-102 室，最多 12 人，讨论微信小程序", "正文");
+        BuddyContactGuard.check(null, "地点");
+        BuddyContactGuard.check("周末一起调试微信 WebView 页面吗？", "正文");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"QQ号码：12345678", "微信 ID：demo_123", "加我微信，demo_123",
+            "我的Q Q：12345678", "ＱＱ号：１２３ ４５６", "微 信 号：test_123",
+            "Ｖ Ｘ：abc-123", "wx: school_team", "１３８－００００ ０００１", "联系 1 38·0000·0001"})
+    void rejectsContactBeforeModerationOrWrite(String text) {
+        when(buddyPostMapper.selectById(1L)).thenReturn(post(1L, 2L, BuddyPostStatus.OPEN));
+        for (var request : List.of(
+                new CreateBuddyPostRequest(BuddyCategory.SPORT, text, null, null, null),
+                new CreateBuddyPostRequest(BuddyCategory.SPORT, "打球", text, null, null))) {
+            var ex = assertThrows(BizException.class, () -> service.create(2L, request));
+            assertEquals(ErrorCode.VALIDATION_ERROR, ex.getCode());
+        }
+        var ex = assertThrows(BizException.class, () -> service.contact(3L, 1L, text, null));
+        assertEquals(ErrorCode.VALIDATION_ERROR, ex.getCode());
+        verify(buddyPostMapper, never()).insert(any(BuddyPost.class));
+        verifyNoInteractions(contentSafety, messageService);
     }
 
     @Test
@@ -166,7 +196,7 @@ class BuddyPostServiceTest {
         when(buddyPostMapper.selectById(1L)).thenReturn(post(1L, 2L, BuddyPostStatus.OPEN));
         when(assembler.user(3L)).thenReturn(OTHER);
 
-        service.contact(3L, 1L, "你好，我也在准备期末周，一起吗");
+        service.contact(3L, 1L, "你好，我也在准备期末周，一起吗", null);
 
         verify(contentSafety).check("你好，我也在准备期末周，一起吗", "message");
         ArgumentCaptor<Map<String, Object>> payload = ArgumentCaptor.forClass(Map.class);
@@ -179,7 +209,7 @@ class BuddyPostServiceTest {
     @Test
     void contactRejectsSelf() {
         when(buddyPostMapper.selectById(1L)).thenReturn(post(1L, 2L, BuddyPostStatus.OPEN));
-        BizException ex = assertThrows(BizException.class, () -> service.contact(2L, 1L, "自卖自夸"));
+        BizException ex = assertThrows(BizException.class, () -> service.contact(2L, 1L, "自卖自夸", null));
         assertEquals(ErrorCode.FORBIDDEN, ex.getCode());
         verify(messageService, never()).create(anyLong(), any(), anyString(), anyString(), anyMap());
     }
@@ -187,7 +217,7 @@ class BuddyPostServiceTest {
     @Test
     void contactRejectsClosedPost() {
         when(buddyPostMapper.selectById(1L)).thenReturn(post(1L, 2L, BuddyPostStatus.CLOSED));
-        BizException ex = assertThrows(BizException.class, () -> service.contact(3L, 1L, "还有位置吗"));
+        BizException ex = assertThrows(BizException.class, () -> service.contact(3L, 1L, "还有位置吗", null));
         assertEquals(ErrorCode.INVALID_STATE_TRANSITION, ex.getCode());
         verify(messageService, never()).create(anyLong(), any(), anyString(), anyString(), anyMap());
     }
@@ -195,7 +225,7 @@ class BuddyPostServiceTest {
     @Test
     void contactRejectsUnknownPost() {
         when(buddyPostMapper.selectById(404L)).thenReturn(null);
-        BizException ex = assertThrows(BizException.class, () -> service.contact(3L, 404L, "在吗"));
+        BizException ex = assertThrows(BizException.class, () -> service.contact(3L, 404L, "在吗", null));
         assertEquals(ErrorCode.NOT_FOUND, ex.getCode());
     }
 }

@@ -1,6 +1,7 @@
 package com.campusmate.user.entity;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -28,9 +29,13 @@ public class User {
     private String major;
 
     /** 联系方式与逐项可见开关（V4 由 user_contact 并入；组队场景只经 ContactService 读取，SEC-3） */
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String phone;
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private String qq;
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Boolean phoneVisible;
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Boolean qqVisible;
 
     /** 个人技能标签，JSON 数组文本（V4 由 user_skill 并入，编解码走 JsonUtil） */

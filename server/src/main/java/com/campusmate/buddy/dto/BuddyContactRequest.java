@@ -10,5 +10,6 @@ import jakarta.validation.constraints.Size;
 public record BuddyContactRequest(
         @NotBlank(message = "私信内容不能为空")
         @Size(max = 200, message = "私信内容不能超过 200 字")
-        String message) {
+        String message,
+        String channel) {
 }
