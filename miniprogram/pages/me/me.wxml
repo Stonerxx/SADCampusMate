@@ -9,6 +9,14 @@
       <view class="actions"><text class="tag" wx:for="{{user.skills}}" wx:key="*this">{{item}}</text></view>
       <view class="hint" wx:if="{{!user.profileCompleted}}">补全年级、专业和技能后再参与组队</view>
     </view>
+    <view class="panel">
+      <view class="between" data-path="buddy?mine=1" bindtap="open">
+        <text class="head">我的搭子帖</text><text class="state">查看与管理 ›</text>
+      </view>
+      <view class="between divider-row" data-path="buddy-exchange" bindtap="open">
+        <text class="head">搭子联系方式</text><text class="state">申请与共享 ›</text>
+      </view>
+    </view>
     <view class="panel team-hub">
       <view class="between">
         <view class="head">我的组队</view>

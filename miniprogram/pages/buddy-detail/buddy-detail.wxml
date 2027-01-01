@@ -1,0 +1,52 @@
+<view class="page buddy-form">
+  <view wx:if="{{loadError}}" class="empty" bindtap="load">{{loadError}} · 点击重试</view>
+  <view wx:elif="{{!post}}" class="empty">加载中…</view>
+  <block wx:else>
+    <view class="card section">
+      <view class="between">
+        <text class="tag">{{post.label}}搭子</text>
+        <text class="small {{post.status === 'OPEN' ? 'open' : 'muted'}}">{{post.status === 'OPEN' ? '招募中' : '已关闭'}}</text>
+      </view>
+      <view class="description">{{post.description}}</view>
+      <view class="row byline">
+        <view class="initial">{{post.initial}}</view>
+        <view><view>{{post.nickname}}{{post.isAuthor ? '（我）' : ''}}</view><view class="note">{{post.date}} 发布</view></view>
+      </view>
+      <view class="divider"></view>
+      <view class="fact"><text>时间</text>{{post.when}}{{post.past ? '（时间已过）' : ''}}</view>
+      <view class="fact"><text>地点</text>{{post.place || '地点待定'}}</view>
+      <view class="fact"><text>人数上限</text>{{post.capacity ? post.capacity + ' 人' : '不限'}}</view>
+    </view>
+    <navigator wx:if="{{hasRecords}}" class="card section between exchange" url="/pages/buddy-exchange/buddy-exchange?postId={{post.id}}">
+      <text class="heading">搭子联系方式</text><text class="link">{{exchangeState || '查看交换记录'}} ›</text>
+    </navigator>
+    <view class="note" wx:if="{{exchangeUnavailable}}" bindtap="load">交换记录加载失败，点击重试</view>
+    <view class="card section" wx:if="{{post.status !== 'OPEN'}}">
+      <view class="heading">搭子帖已关闭</view>
+      <view class="note">本帖不再接收新留言。</view>
+    </view>
+    <view class="card section" wx:elif="{{post.isAuthor}}">
+      <view class="heading">{{published ? '搭子帖已发布' : '管理我的搭子帖'}}</view>
+      <view class="note">其他同学的留言会出现在消息中心。找到搭子后，请关闭这条帖子。</view>
+      <navigator wx:if="{{published}}" class="btn btn--ghost wide" open-type="redirect" url="/pages/buddy/buddy?mine=1">查看我发布的搭子帖</navigator>
+      <button class="btn wide close" disabled="{{busy || loading}}" loading="{{busy}}" bindtap="close">关闭搭子帖</button>
+    </view>
+    <view class="card section" wx:elif="{{sent && !writingAgain}}">
+      <view class="heading open">{{exchangeState === '待处理' ? '留言与交换申请已发送' : '留言已发送'}}</view>
+      <view class="note">作者可在消息中心查看。留言不会自动确认参加。</view>
+      <button class="btn btn--ghost wide" disabled="{{busy || loading}}" bindtap="writeAgain">再次留言</button>
+    </view>
+    <view class="card section" wx:else>
+      <view class="between"><text class="heading">{{writingAgain ? '再次留言' : '给作者留言'}}</text><text class="small muted">{{message.length}} / 200</text></view>
+      <textarea class="field" value="{{message}}" disabled="{{busy}}" maxlength="200" cursor-spacing="24" bindinput="edit" placeholder="例如：我也想参加，周五六点能到，穿蓝色外套。" />
+      <view class="note">仅作者收到这条站内留言，暂不支持回复。请勿填写手机号、QQ 或微信号。</view>
+      <view wx:if="{{!exchangeState && !exchangeUnavailable}}" class="between opt">
+        <text>同时申请交换联系方式</text>
+        <switch checked="{{requestExchange}}" disabled="{{busy || loading}}" color="#2f6fed" bindchange="toggleExchange"/>
+      </view>
+      <view wx:if="{{requestExchange}}" class="note">发送前选择手机号或 QQ，双方同意后才可互看。</view>
+      <button class="btn btn--primary wide" disabled="{{busy || loading}}" loading="{{busy}}" bindtap="send">{{requestExchange ? '选择号码并申请交换' : '发送留言'}}</button>
+      <button wx:if="{{writingAgain}}" class="btn btn--ghost wide" disabled="{{busy}}" bindtap="cancelAgain">取消</button>
+    </view>
+  </block>
+</view>

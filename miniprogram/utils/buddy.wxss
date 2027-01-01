@@ -1,0 +1,8 @@
+.buddy-form { padding: 28rpx 28rpx calc(48rpx + env(safe-area-inset-bottom)); }
+.section { padding: 30rpx; margin-bottom: 24rpx; word-break: normal; overflow-wrap: anywhere; }
+.heading { font-size: 32rpx; font-weight: 650; }
+.note { font-size: 24rpx; color: #687794; line-height: 1.65; }
+.field { width: 100%; padding: 22rpx; background: var(--bg); margin: 18rpx 0; border-radius: 18rpx; }
+textarea.field { height: 224rpx; line-height: 1.6; }
+.buddy-form .wide { width: 100%; margin: 14rpx 0 0; padding: 0; border-radius: 44rpx; }
+.buddy-form button[disabled] { opacity: .65; }

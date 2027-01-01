@@ -25,9 +25,10 @@ module.exports = function createAccountMock(user, teams, seeks, courses, fmt) {
     { id: 2, type: 'INVITATION_CREATED', title: '收到组队邀请', content: other.title,
       payload: { teamPostId: other.id, invitationId: 702 }, isRead: false, createdAt: now() }
   ];
+  const contact = { phoneVisible: false, qqVisible: false };
+  const buddy = require('./buddy-mock')(user, messages, contact);
   const sent = [], mine = [], history = [];
   const members = new Map();
-  const contact = { phoneVisible: false, qqVisible: false };
   const page = items => ({ items, total: items.length, hasNext: false });
   const fail = message => { throw new Error(message); };
   const own = p => p.author.id === user.id;
@@ -37,6 +38,8 @@ module.exports = function createAccountMock(user, teams, seeks, courses, fmt) {
   async function account(path, method, data) {
     const [, resource, raw, action] = path.split('?')[0].split('/');
     const id = Number(raw);
+    if (resource === 'buddy-posts') return buddy(method, id, action, data);
+    if (resource === 'buddy-exchanges') return buddy.exchange(method, id, action, data);
     if (path === '/me' || path === '/me/skills') {
       Object.assign(user, data);
       user.profileCompleted = !!(user.grade && user.major && user.skills.length);
@@ -44,7 +47,10 @@ module.exports = function createAccountMock(user, teams, seeks, courses, fmt) {
       return { ...user };
     }
     if (path === '/me/contact') {
-      if (method === 'PUT') Object.assign(contact, data);
+      if (method === 'PUT') {
+        buddy.updateContact(data);
+        Object.assign(contact, data);
+      }
       return { ...contact };
     }
     if (path === '/me/posts') return page(teams.filter(own).map(p => ({ ...p, type: 'TEAM' }))

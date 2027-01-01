@@ -33,6 +33,13 @@
     </view>
   </view>
 
+  <navigator class="buddy-link" url="/pages/buddy/buddy">
+    <view class="buddy-link__mark"></view>
+    <text>校园搭子</text>
+    <text class="buddy-link__hint">约饭、运动、一起自习</text>
+    <text>去看看 ›</text>
+  </navigator>
+
   <view class="filter-bar" wx:if="{{hasFilter}}">
     <view class="filter-chip" wx:if="{{filterCourseName}}">{{filterCourseName}}</view>
     <view class="filter-chip" wx:if="{{filterSkill}}">{{filterSkill}}</view>

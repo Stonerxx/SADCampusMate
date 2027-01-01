@@ -11,7 +11,11 @@
     "pages/records/records",
     "pages/invite/invite",
     "pages/team/team",
-    "pages/received/received"
+    "pages/received/received",
+    "pages/buddy/buddy",
+    "pages/buddy-create/buddy-create",
+    "pages/buddy-detail/buddy-detail",
+    "pages/buddy-exchange/buddy-exchange"
   ],
   "window": {
     "navigationBarTitleText": "CampusMate",

@@ -1,4 +1,5 @@
 @import "../../utils/workspace.wxss";
+.divider-row { margin-top: 24rpx; padding-top: 24rpx; border-top: 1rpx solid var(--border); }
 
 .team-hub {
   padding-bottom: 26rpx;
