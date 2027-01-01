@@ -6,7 +6,7 @@
  *
  * 后端已实现：默认仍用 mock 方便演示；本地联调改 local，云托管部署改 cloud。
  */
-const MODE = 'local'; // 'mock' | 'local' | 'cloud'
+const MODE = 'mock'; // 'mock' | 'local' | 'cloud'
 
 module.exports = {
   mode: MODE,
