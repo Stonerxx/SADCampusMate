@@ -20,13 +20,14 @@ flowchart LR
         PO["post 招募帖/求组帖/状态机 + 规则匹配（MatchService/StudentMatchService）"]
         RE["recruit 申请/邀请/名额事务 + 联系方式唯一出口"]
         MS["message 站内消息"]
+        BU["buddy 搭子帖、留言与联系方式授权"]
         NT["notify 订阅消息 T1–T5（afterCommit 推送）"]
         AI["ai LLM 润色/推荐理由（配额/缓存/降级）"]
         JO["jobs 内部任务（X-JOB-TOKEN）"]
         CM["common api/error/security(内容安全)/wechat(access_token)/web(限流)"]
     end
 
-    DB[("MySQL 8<br/>Flyway V1–V3")]
+    DB[("MySQL 8<br/>Flyway V1–V6，15 张业务表")]
     WX["微信开放接口<br/>订阅消息 / msgSecCheck"]
     LLM["LLM API（OpenAI 兼容）"]
 
@@ -68,7 +69,7 @@ flowchart TB
 | 小程序 | 原生 + Vant Weapp 1.x | 原生 WXML/WXSS/JS，**未接 Vant** | 避免 npm 构建阻塞，原生组件先跑通；`miniprogram_npm` 未引入 |
 | 服务端 | Java 17 + Spring Boot 3.x | **Spring Boot 3.5.6**，Java 17 编译目标（`pom.xml`）；开发机 JDK 25 | JDK 25 下 Lombok 1.18.38 不兼容 → **弃用 Lombok**，实体手写 getter/setter |
 | ORM | MyBatis-Plus 3.5.x | MyBatis-Plus 3.5.9 + `mybatis-plus-jsqlparser`（分页插件拆包） | `@EnumValue` 放枚举字段做 DB 映射 |
-| 迁移 | Flyway | V1（17 表）/ V2（种子课程）/ V3（user.time_slots） | V3 为联调缺口新增 |
+| 迁移 | Flyway | V1–V3 基础表、种子数据和时段，V4 精简至 13 表，V5 搭子帖，V6 双向授权 | 共 15 张业务表 |
 | 本地库 | Docker Compose MySQL | 本机 MySQL 8.0.46（`docker-compose.yml` 保留备用） | 开发机无 Docker；Testcontainers 迁移测试本地自动跳过（2 个） |
 | 测试 | JUnit 5 + Mockito + Testcontainers + MockMvc | 同左 + 自建 `FakeHttpServer`（假微信/假 LLM 服务器断言请求体） | 92 通过 / 0 失败 / 3 跳过 |
 | 限流 | Caffeine 固定窗口（03 §9） | 同左（429 + Retry-After） | 拦截器实现 |
@@ -92,7 +93,7 @@ flowchart TB
 | D-10 | 消息 `type` 契约 = 枚举全名（如 `APPLICATION_APPROVED`）；T1–T5 仅作订阅模板 code | 前端跳转路由（records 模式表）与后端枚举一一对应，无二次映射层 | type 用 T1–T5 简码：与订阅模板 code 撞名，且 11 类业务事件（§7.1）映射不回模板简码 |
 | D-11 | `PATCH /me` 的 `timeSlots` 三态语义：null=不改、`[]`=清空、非法格式 400 | 资料页整单保存与「只改昵称」两类调用兼容，PATCH 语义完整 | 缺省即清空：旧客户端漏传会误删用户设置 |
 | D-12 | 数据库轻量化：`user_contact`→`user` 列、`user_skill`/`post_skill`→JSON 列、删 `audit_log`（17→13 表，V4 带数据搬迁） | 答辩反馈「表过多、过度设计」；标签/联系方式是主表属性不是独立实体，JSON 列无跨表查询诉求；API 契约零变化 | 保留独立表：查询多一次 JOIN 且唯一索引防重不带来业务价值；合并 team_post/seek_post 为多态表：字段集差异大（名额/截止 vs 时间安排），课程项目规模下两表更清晰 |
-| D-13 | 校园搭子 MVP 单表化：只加 `buddy_post` 一张表，联系复用 `message`，不建申请/成员/审批表、无过期自动流转 | 答辩反馈「加搭子功能，不用太完善」；搭子关系线下确认，线上只需「发帖→发现→私信」闭环；新功能本身即轻量化示范 | 完整申请/审批/成员流程：与课程组队重复建设，违背本次反馈主旨；搭子帖并入 seek_post：污染课程域模型 |
+| D-13 | 校园搭子仅做发现、留言和自愿交换联系方式，不建报名或成员表 | 搭子发帖与留言复用既有消息中心。消息可删除，双方的授权却需要独立查询和撤销，因此 V6 只增加 `buddy_contact_exchange`，记录帖子、申请人、渠道和状态。号码仍从用户资料按权限读取。 |
 
 ## 2.5 变更日志（Part II → 现在）
 
@@ -106,4 +107,5 @@ flowchart TB
 | 2026-12-26 | 联调缺口补丁：`ApplicationDTO.match`（UC-10）、`StudentMatchService` 统一匹配来源、`/me` timeSlots（Flyway V3）、`/team-posts` timeSlot 筛选、`DELETE /messages/{id}`、facts 补 FRESHNESS、`MatchDTO.source/maxScore` | 03 §2.11、01 §3.1（time_slots 标注 V3） |
 | 2026-12-29 | **答辩反馈整改①**：数据库轻量化 17→13 表（Flyway V4：`user_contact`→`user` 列、`user_skill`→`user.skills`、`post_skill`→`team_post/seek_post.skills`、删 `audit_log`，数据自动搬迁）；API 契约零变化、前端零改动 | 03 §2.12、01 §2/§3.1/§3.2/§3.10、GitHub #16 |
 | 2026-12-29 | **答辩反馈整改②**：新增校园搭子 MVP（Flyway V5 单表 `buddy_post`：发布/广场/详情/关闭；联系复用消息中心；不建申请/成员表、无过期自动流转） | 03 §2.12、02 §11、01 §3.12、GitHub #17 |
+| 2027-01-01 | 接入搭子四个页面，增加 V6 联系方式授权及撤销规则 | 设计文档 01、02、03 |
 | 持续 | SRS 保持 **v1.3**；v1.4 变更集中记录在 `CampusMate_SRS_v1.4_diff.md`，答辩后按反馈并入 SRS | 04 §3 |
